@@ -1,0 +1,302 @@
+[
+  {
+    "id": "jastram1977", "group": "gold", "year": 1977,
+    "authors": "Roy W. Jastram",
+    "title": "The Golden Constant: The English and American Experience, 1560-1976",
+    "venue": "Book, John Wiley & Sons",
+    "url": "https://scholar.google.com/scholar?q=%22The+Golden+Constant%22+Jastram",
+    "question": "Does gold keep its purchasing power over commodities across centuries?",
+    "finding": "Over four centuries of English and American prices, gold's purchasing power held roughly steady in the very long run, but it drifted far from that level for decades at a time. In inflations gold lagged and commodity prices later came back to it; in deflations its purchasing power rose.",
+    "use": "The long-run real price chart. The 'constant' holds over generations, not over an investor's holding period."
+  },
+  {
+    "id": "salant1978", "group": "gold", "year": 1978,
+    "authors": "Stephen W. Salant and Dale W. Henderson",
+    "title": "Market Anticipations of Government Policies and the Price of Gold",
+    "venue": "Journal of Political Economy 86(4), 627-648",
+    "url": "https://scholar.google.com/scholar?q=%22Market+Anticipations+of+Government+Policies+and+the+Price+of+Gold%22",
+    "question": "How do expected government sales from official gold stocks shape the price path?",
+    "finding": "Treating gold as an exhaustible asset held by speculators, the authors show that the mere prospect of official sales holds the price down, and that news about official sales moves it abruptly. The model became the template for the speculative-attack literature.",
+    "use": "Central bank driver. The official sector moves the price; since 2022 it has been the largest buyer instead of a seller."
+  },
+  {
+    "id": "barsky1988", "group": "gold", "year": 1988,
+    "authors": "Robert B. Barsky and Lawrence H. Summers",
+    "title": "Gibson's Paradox and the Gold Standard",
+    "venue": "Journal of Political Economy 96(3), 528-550",
+    "url": "https://www.nber.org/papers/w1680",
+    "question": "Why did interest rates and the price level move together under the gold standard?",
+    "finding": "Gold is a durable asset, so its real price falls when the real return on capital rises. Under a fixed gold price that showed up as a rising price level alongside high rates. Post-1971 data on gold and real rates support the same inverse link.",
+    "use": "The 10-year real yield is the board's first driver; the sensitivity chart measures this link each week."
+  },
+  {
+    "id": "capie2005", "group": "gold", "year": 2005,
+    "authors": "Forrest Capie, Terence C. Mills and Geoffrey Wood",
+    "title": "Gold as a Hedge against the Dollar",
+    "venue": "Journal of International Financial Markets, Institutions and Money 15(4), 343-352",
+    "url": "https://doi.org/10.1016/j.intfin.2004.07.002",
+    "question": "Has gold protected against a falling dollar since the end of Bretton Woods?",
+    "finding": "With weekly data from 1971 the dollar price of gold rose when the dollar weakened against sterling and the yen, so gold served as a dollar hedge. The strength of the link varied over time and with political events.",
+    "use": "Dollar driver and the measured dollar sensitivity on the Drivers tab."
+  },
+  {
+    "id": "baur2010a", "group": "gold", "year": 2010,
+    "authors": "Dirk G. Baur and Brian M. Lucey",
+    "title": "Is Gold a Hedge or a Safe Haven? An Analysis of Stocks, Bonds and Gold",
+    "venue": "Financial Review 45(2), 217-229",
+    "url": "https://doi.org/10.1111/j.1540-6288.2010.00244.x",
+    "question": "Is gold uncorrelated with stocks and bonds on average (a hedge) or in crashes (a safe haven)?",
+    "finding": "For US, UK and German markets, gold hedged stocks on average and was a safe haven in extreme stock declines, but not for bonds. The haven effect was short-lived: in the working-paper version, about 15 trading days after a shock.",
+    "use": "Equity-stress driver and the safe-haven test on the Value tab, which repeats the exercise with weekly data since 2000."
+  },
+  {
+    "id": "baur2010b", "group": "gold", "year": 2010,
+    "authors": "Dirk G. Baur and Thomas K. McDermott",
+    "title": "Is Gold a Safe Haven? International Evidence",
+    "venue": "Journal of Banking & Finance 34(8), 1886-1898",
+    "url": "https://doi.org/10.1016/j.jbankfin.2009.12.008",
+    "question": "Does the safe-haven role hold across countries, 1979-2009?",
+    "finding": "Gold was a hedge and a safe haven for major European markets and the US, but not for Australia, Canada, Japan or large emerging markets. It was a strong haven for most developed markets at the peak of the 2008 crisis.",
+    "use": "A caution for the portfolio section: the haven role depends on the market and the crisis."
+  },
+  {
+    "id": "erb2013", "group": "gold", "year": 2013,
+    "authors": "Claude B. Erb and Campbell R. Harvey",
+    "title": "The Golden Dilemma",
+    "venue": "Financial Analysts Journal 69(4), 10-42",
+    "url": "https://doi.org/10.2469/faj.v69.n4.1",
+    "question": "What does a high real gold price imply for future returns?",
+    "finding": "The real price of gold has mean-reverted: when it was above average, later real returns were below average. Gold hedges inflation only over centuries, not over practical horizons. The dilemma: either the past pattern holds, or emerging-market demand marks a structural break.",
+    "use": "Valuation: the real-price multiple and the scatter of past ten-year returns."
+  },
+  {
+    "id": "oconnor2015", "group": "gold", "year": 2015,
+    "authors": "Fergal A. O'Connor, Brian M. Lucey, Jonathan A. Batten and Dirk G. Baur",
+    "title": "The Financial Economics of Gold: A Survey",
+    "venue": "International Review of Financial Analysis 41, 186-205",
+    "url": "https://scholar.google.com/scholar?q=%22The+financial+economics+of+gold%22+survey",
+    "question": "What does the literature know about gold's supply, demand, pricing and roles?",
+    "finding": "The survey covers mining supply, jewellery and investment demand, market efficiency, hedge and haven properties, bubbles and central banks. Its recurring theme: gold's drivers and roles are real but unstable across periods and markets.",
+    "use": "The structure of the Drivers tab: several modest drivers rather than one master variable."
+  },
+  {
+    "id": "barro2016", "group": "gold", "year": 2016,
+    "authors": "Robert J. Barro and Sanjay Misra",
+    "title": "Gold Returns",
+    "venue": "Economic Journal 126(594), 1293-1317",
+    "url": "https://www.nber.org/papers/w18759",
+    "question": "What has gold earned in real terms, and is it a disaster hedge?",
+    "finding": "From 1836 to 2011 the real US gold price rose 1.1% a year on average with a standard deviation of 13.1%. Its covariance with consumption and GDP growth was close to zero, so gold carries a small risk premium; most of its return is an unobserved convenience yield.",
+    "use": "Long-run return box on the Value tab, re-estimated since 1975 with an interval."
+  },
+  {
+    "id": "huang2019", "group": "gold", "year": 2019,
+    "authors": "Darien Huang and Mete Kilic",
+    "title": "Gold, Platinum, and Expected Stock Returns",
+    "venue": "Journal of Financial Economics 132(3), 50-75",
+    "url": "https://doi.org/10.1016/j.jfineco.2018.11.004",
+    "question": "Can the gold-to-platinum price ratio measure economic tail risk?",
+    "finding": "Both metals have similar industrial uses, but only gold is a store of value. Their price ratio therefore isolates fear of bad times, and it predicts stock returns, especially during severe distress.",
+    "use": "Gold/platinum ratio on the Value tab, read as a risk gauge."
+  },
+  {
+    "id": "baur2020", "group": "gold", "year": 2020,
+    "authors": "Dirk G. Baur and Lee A. Smales",
+    "title": "Hedging Geopolitical Risk with Precious Metals",
+    "venue": "Journal of Banking & Finance 117, 105823",
+    "url": "https://doi.org/10.1016/j.jbankfin.2020.105823",
+    "question": "Do precious metals hedge geopolitical risk, and which kind?",
+    "finding": "Stocks and bonds fall with geopolitical risk; precious metals rise, mainly on threats rather than realised acts. In extreme geopolitical risk only gold and silver behave as safe havens.",
+    "use": "Geopolitical risk driver."
+  },
+  {
+    "id": "chicagofed2021", "group": "gold", "year": 2021,
+    "authors": "Robert Barsky, Craig Epstein, Adrian Lafont-Mueller and Younggeun Yoo",
+    "title": "What Drives Gold Prices?",
+    "venue": "Chicago Fed Letter 464",
+    "url": "https://www.chicagofed.org/publications/chicago-fed-letter/2021/464",
+    "question": "Which of inflation expectations, real rates and pessimism explains the real gold price, 1971-2021?",
+    "finding": "Inflation expectations dominated in the 1970s and the Volcker disinflation; later the long-term real interest rate took over. Pessimism about the economy adds to demand, and a factor tied to world GDP explains much of the long-run trend.",
+    "use": "Ordering of the drivers: real yields first, inflation expectations second."
+  },
+  {
+    "id": "caldara2022", "group": "gold", "year": 2022,
+    "authors": "Dario Caldara and Matteo Iacoviello",
+    "title": "Measuring Geopolitical Risk",
+    "venue": "American Economic Review 112(4), 1194-1225",
+    "url": "https://doi.org/10.1257/aer.20191823",
+    "question": "How can geopolitical risk be measured consistently over time?",
+    "finding": "The index counts the share of newspaper articles about wars, terrorism and tensions, with a daily version since 1985. Higher readings foreshadow lower investment and employment and a higher probability of economic disasters.",
+    "use": "Source of the daily geopolitical risk series on the board."
+  },
+  {
+    "id": "arslanalp2023", "group": "gold", "year": 2023,
+    "authors": "Serkan Arslanalp, Barry Eichengreen and Chima Simpson-Bell",
+    "title": "Gold as International Reserves: A Barbarous Relic No More?",
+    "venue": "Journal of International Economics 145",
+    "url": "https://ideas.repec.org/a/eee/inecon/v145y2023ics0022199623001083.html",
+    "question": "Why have central banks been adding gold to their reserves?",
+    "finding": "Fourteen 'active diversifiers', all emerging markets, raised gold's share of reserves by at least 5 points in two decades. Gold's share of reserves rises with exposure to sanctions, more so for multilateral sanctions, which leave fewer currencies to switch into.",
+    "use": "Central bank driver and the official-sector charts."
+  },
+  {
+    "id": "jermann2025", "group": "gold", "year": 2025,
+    "authors": "Urban J. Jermann",
+    "title": "Gold's Value as an Investment",
+    "venue": "Review of Financial Studies 38(2), 422-456",
+    "url": "https://www.nber.org/papers/w31386",
+    "question": "Can an asset-pricing model explain gold's price from real interest rates?",
+    "finding": "Gold is a non-yielding asset that looks attractive when real rates are low or negative, with a put option because it can always be sold to jewellery and industrial users. Fed with a term-structure model of real rates, the model prices gold futures since 1990 and attributes most of gold's value to its role as an investment.",
+    "use": "Real-yield and policy-path drivers; why the level of real rates matters for fair value."
+  },
+  {
+    "id": "markowitz1952", "group": "markets", "year": 1952,
+    "authors": "Harry Markowitz",
+    "title": "Portfolio Selection",
+    "venue": "Journal of Finance 7(1), 77-91",
+    "url": "https://doi.org/10.1111/j.1540-6261.1952.tb01525.x",
+    "question": "How should an investor combine risky assets?",
+    "finding": "Judge each asset by what it adds to the portfolio's expected return and variance, not on its own. Assets that are imperfectly correlated lower risk for a given expected return.",
+    "use": "Portfolio section: gold's value as an investment depends on its correlation with stocks, now shown live."
+  },
+  {
+    "id": "fama1970", "group": "markets", "year": 1970,
+    "authors": "Eugene F. Fama",
+    "title": "Efficient Capital Markets: A Review of Theory and Empirical Work",
+    "venue": "Journal of Finance 25(2), 383-417",
+    "url": "https://doi.org/10.2307/2325486",
+    "question": "Do prices fully reflect available information?",
+    "finding": "Fama defined weak, semi-strong and strong forms of efficiency and found that past prices and public news are largely priced in. Tests of efficiency are always joint tests with a model of expected returns.",
+    "use": "Why the board describes forces and ranges instead of predicting next week's price."
+  },
+  {
+    "id": "grossman1980", "group": "markets", "year": 1980,
+    "authors": "Sanford J. Grossman and Joseph E. Stiglitz",
+    "title": "On the Impossibility of Informationally Efficient Markets",
+    "venue": "American Economic Review 70(3), 393-408",
+    "url": "https://www.jstor.org/stable/1805228",
+    "question": "Can prices reflect all information when information is costly?",
+    "finding": "No. If prices revealed everything, nobody would pay to gather information. In equilibrium prices are partly informative, leaving a modest return for those who do the work.",
+    "use": "The case for tracking slow-moving fundamentals at all."
+  },
+  {
+    "id": "shiller1981", "group": "markets", "year": 1981,
+    "authors": "Robert J. Shiller",
+    "title": "Do Stock Prices Move Too Much to Be Justified by Subsequent Changes in Dividends?",
+    "venue": "American Economic Review 71(3), 421-436",
+    "url": "https://scholar.google.com/scholar?q=%22Do+Stock+Prices+Move+Too+Much+to+be+Justified+by+Subsequent+Changes+in+Dividends%22",
+    "question": "Is stock-price volatility consistent with the present value of dividends?",
+    "finding": "Prices moved roughly five to thirteen times more than later dividends could justify. Most of the volatility cannot be news about cash flows.",
+    "use": "Gold pays no cash flow at all, so all of its volatility is of this kind: expect long swings away from any fair value."
+  },
+  {
+    "id": "campbell1988", "group": "markets", "year": 1988,
+    "authors": "John Y. Campbell and Robert J. Shiller",
+    "title": "Stock Prices, Earnings, and Expected Dividends",
+    "venue": "Journal of Finance 43(3), 661-676",
+    "url": "https://doi.org/10.1111/j.1540-6261.1988.tb04598.x",
+    "question": "Do valuation ratios predict returns?",
+    "finding": "A long moving average of earnings predicts future dividends, and its ratio to the current price is a powerful predictor of stock returns over several years, not over weeks.",
+    "use": "The valuation logic the board applies to gold's real price: informative over a decade, nearly silent over a month."
+  },
+  {
+    "id": "delong1990", "group": "markets", "year": 1990,
+    "authors": "J. Bradford De Long, Andrei Shleifer, Lawrence H. Summers and Robert J. Waldmann",
+    "title": "Noise Trader Risk in Financial Markets",
+    "venue": "Journal of Political Economy 98(4), 703-738",
+    "url": "https://doi.org/10.1086/261703",
+    "question": "Why does arbitrage not eliminate mispricing?",
+    "finding": "Unpredictable shifts in uninformed traders' beliefs create a risk of their own. It deters short-horizon arbitrageurs, so prices can stay far from fundamental value for long periods.",
+    "use": "Positioning driver: crowded speculative longs are a source of risk, not a forecast."
+  },
+  {
+    "id": "bessembinder1992", "group": "trading", "year": 1992,
+    "authors": "Hendrik Bessembinder",
+    "title": "Systematic Risk, Hedging Pressure, and Risk Premiums in Futures Markets",
+    "venue": "Review of Financial Studies 5(4), 637-667",
+    "url": "https://doi.org/10.1093/rfs/5.4.637",
+    "question": "Do futures returns depend on who holds the positions?",
+    "finding": "In agricultural and currency futures, mean returns vary with the net position of hedgers after controlling for systematic risk, consistent with markets that are not fully integrated.",
+    "use": "Why the CFTC positioning report belongs on the board."
+  },
+  {
+    "id": "jegadeesh1993", "group": "trading", "year": 1993,
+    "authors": "Narasimhan Jegadeesh and Sheridan Titman",
+    "title": "Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency",
+    "venue": "Journal of Finance 48(1), 65-91",
+    "url": "https://doi.org/10.1111/j.1540-6261.1993.tb04702.x",
+    "question": "Do past winners keep winning?",
+    "finding": "Buying stocks with the best 3-12 month returns and selling the worst earned about 1% a month over the next 3-12 months in 1965-1989. Part of the gain reversed over the following two years.",
+    "use": "Background to the trend driver."
+  },
+  {
+    "id": "barber2000", "group": "trading", "year": 2000,
+    "authors": "Brad M. Barber and Terrance Odean",
+    "title": "Trading Is Hazardous to Your Wealth: The Common Stock Investment Performance of Individual Investors",
+    "venue": "Journal of Finance 55(2), 773-806",
+    "url": "https://doi.org/10.1111/0022-1082.00226",
+    "question": "How do individual investors who trade a lot fare?",
+    "finding": "Among 66,465 US households in 1991-1996, those who traded most earned 11.4% a year against 17.9% for the market. The authors attribute the gap to trading costs and overconfidence.",
+    "use": "The board is built for slow decisions; signals change over months, not hours."
+  },
+  {
+    "id": "gorton2006", "group": "trading", "year": 2006,
+    "authors": "Gary Gorton and K. Geert Rouwenhorst",
+    "title": "Facts and Fantasies about Commodity Futures",
+    "venue": "Financial Analysts Journal 62(2), 47-68",
+    "url": "https://doi.org/10.2469/faj.v62.n2.4083",
+    "question": "What have commodity futures earned as an asset class?",
+    "finding": "An equally weighted commodity futures index earned about the same risk premium as stocks in 1959-2004, was negatively correlated with stocks and bonds, and positively correlated with inflation.",
+    "use": "Context for holding gold through futures, which the board's daily price uses."
+  },
+  {
+    "id": "moskowitz2012", "group": "trading", "year": 2012,
+    "authors": "Tobias J. Moskowitz, Yao Hua Ooi and Lasse H. Pedersen",
+    "title": "Time Series Momentum",
+    "venue": "Journal of Financial Economics 104(2), 228-250",
+    "url": "https://doi.org/10.1016/j.jfineco.2011.11.003",
+    "question": "Does an asset's own past return predict its future return?",
+    "finding": "Across 58 futures and forwards, the past 12-month excess return predicts returns for up to a year, with partial reversal later. A diversified strategy did best in extreme markets.",
+    "use": "The trend driver uses exactly this rule: gold's 12-month return over cash."
+  },
+  {
+    "id": "asness2013", "group": "trading", "year": 2013,
+    "authors": "Clifford S. Asness, Tobias J. Moskowitz and Lasse H. Pedersen",
+    "title": "Value and Momentum Everywhere",
+    "venue": "Journal of Finance 68(3), 929-985",
+    "url": "https://doi.org/10.1111/jofi.12021",
+    "question": "Do value and momentum premia exist across asset classes?",
+    "finding": "Value and momentum earn returns in eight markets and asset classes, including commodities. They are negatively correlated with each other and share common global factors linked to liquidity risk.",
+    "use": "The board shows both: valuation (long horizon) and trend (near term), which often disagree, as they do now."
+  },
+  {
+    "id": "bailey2014", "group": "trading", "year": 2014,
+    "authors": "David H. Bailey, Jonathan M. Borwein, Marcos Lopez de Prado and Qiji Jim Zhu",
+    "title": "Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample Performance",
+    "venue": "Notices of the American Mathematical Society 61(5), 458-471",
+    "url": "https://scholar.google.com/scholar?q=%22Pseudo-Mathematics+and+Financial+Charlatanism%22",
+    "question": "How easy is it to find a strategy that only looks good in the past?",
+    "finding": "Very easy. Trying a few dozen variations on a short sample almost guarantees a high in-sample Sharpe ratio with no out-of-sample value. The paper gives a minimum backtest length for a given number of trials.",
+    "use": "Why the signal rules are few, fixed and published, and were not tuned to past gold prices."
+  },
+  {
+    "id": "harvey2016", "group": "trading", "year": 2016,
+    "authors": "Campbell R. Harvey, Yan Liu and Heqing Zhu",
+    "title": "...and the Cross-Section of Expected Returns",
+    "venue": "Review of Financial Studies 29(1), 5-68",
+    "url": "https://doi.org/10.1093/rfs/hhv059",
+    "question": "How many published return predictors survive multiple testing?",
+    "finding": "With 316 factors tested, many published findings are likely false. A new factor should clear a t-statistic of about 3.0 rather than 2.0.",
+    "use": "The board reports estimates with intervals and treats each driver as weak evidence."
+  },
+  {
+    "id": "hurst2017", "group": "trading", "year": 2017,
+    "authors": "Brian Hurst, Yao Hua Ooi and Lasse H. Pedersen",
+    "title": "A Century of Evidence on Trend-Following Investing",
+    "venue": "Journal of Portfolio Management 44(1), 15-29",
+    "url": "https://www.aqr.com/insights/research/journal-article/a-century-of-evidence-on-trend-following-investing",
+    "question": "Did trend following work before the modern sample?",
+    "finding": "A trend strategy across 67 markets from 1880 to 2016 earned positive average returns in every decade, with low correlation to stocks and bonds and good results in most major crises, but with long drawdowns.",
+    "use": "Trend driver; also a reminder that trend signals fail for long stretches."
+  }
+]

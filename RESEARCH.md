@@ -1,0 +1,73 @@
+# The Gold Board: what drives the gold price
+
+Research note behind the board. Started 7 December 2026. Full references with links are in `data/research.json`, which the board shows as executive summaries on its Research tab. Numbers marked *board* are estimated by `pipeline/update.py` and change with every update; the values here are from 7 December 2026.
+
+## 1. What kind of asset gold is
+
+Gold is a durable stock, not a flow. Nearly all gold ever mined still exists, and a year's mine output adds only a small share to it, so the price is set by what holders of the existing stock are willing to keep, not by mining cost. Gold pays no cash flow. Its return is price change plus an unobserved convenience yield (Barro and Misra 2016). Its fair value therefore depends on the return investors give up by holding it, on how much they value it in bad states of the world, and on the size of the buyers who do not care about either, such as central banks.
+
+Two facts discipline every claim about gold:
+
+- Long-run real return is small and uncertain. Barro and Misra find 1.1% a year for 1836-2011. *Board:* since 1975 the arithmetic mean real return is 4.1% a year with a 90% interval of -0.8% to +9.1%; the compound rate is 2.2%; the yearly standard deviation is 21%.
+- The real price wanders for decades. Jastram (1977) found purchasing power roughly constant over centuries but far off that level for decades at a time.
+
+## 2. Drivers, evidence and how the board measures them
+
+| Driver | Mechanism | Main evidence | Sign for gold | On the board |
+|---|---|---|---|---|
+| Real interest rate | Opportunity cost of a non-yielding asset | Barsky and Summers (1988); Erb and Harvey (2013); Barsky et al. (2021); Jermann (2025) | negative | 10-year TIPS yield (FRED DFII10); rolling sensitivity |
+| Policy path | Expected short rates feed real rates | Jermann (2025) | negative | 2-year Treasury yield (DGS2) |
+| US dollar | Gold is priced in dollars | Capie, Mills and Wood (2005) | negative | broad trade-weighted dollar (DTWEXBGS) |
+| Inflation expectations | Store of value against debasement | Jastram (1977); Barsky et al. (2021); Erb and Harvey (2013) | positive, weak after the 1970s | 10-year breakeven (T10YIE) |
+| Equity stress | Short-lived safe haven | Baur and Lucey (2010); Baur and McDermott (2010) | positive in crashes | VIX; safe-haven test |
+| Geopolitical risk | Hedge against threats, less against realised acts | Baur and Smales (2020); Caldara and Iacoviello (2022) | positive | daily GPR index |
+| Policy uncertainty | Demand for assets outside the system | O'Connor et al. (2015) | positive | EPU index (Baker, Bloom and Davis) |
+| Official sector | Reserve diversification, sanctions risk | Salant and Henderson (1978); Arslanalp, Eichengreen and Simpson-Bell (2023) | positive while buying | WGC quarterly purchases (by hand) |
+| Trend | Time-series momentum in futures | Moskowitz, Ooi and Pedersen (2012); Hurst, Ooi and Pedersen (2017) | sign of 12-month excess return | 12-month return over cash |
+| Positioning | Crowding and noise-trader risk | De Long et al. (1990); Bessembinder (1992) | crowded longs negative | CFTC managed money, % of open interest |
+| Valuation | Mean reversion of the real price | Erb and Harvey (2013); Campbell and Shiller (1988) for the logic | negative when rich, over ten years | real price vs 1975-today mean |
+| Tail-risk gauge | Gold/platinum isolates the store-of-value premium | Huang and Kilic (2019) | gauge, not a signal | gold/platinum ratio |
+
+What the board's own estimates add (7 Dec 2026):
+
+- **Real yields still matter, but less.** A 1 pp rise in the 10-year real yield went with a 6.8% fall in gold in 2006-2021 (90% interval 4.4% to 9.3%) and a 4.6% fall since 2022 (2.1% to 7.1%). The rolling two-year estimate sits near zero with a wide interval. This is the "decoupling" commentators describe, and it coincides with official buying of more than 1,000 t a year in 2022-2024.
+- **The dollar link is intact.** About -2.0% for each 1% rise in the broad dollar over the past two years (90% interval -2.7% to -1.3%).
+- **The safe-haven role is weak in weekly data.** In the worst 5% of S&P 500 weeks since 2000, gold averaged -0.5% (90% interval -1.2% to +0.2%) and rose in half of them. The 52-week correlation with stocks is +0.48, high by historical standards. Baur and Lucey's haven was a matter of days, and forced selling in liquidity crises (2008, March 2020) works against it.
+- **Valuation is stretched.** At $3,792 the real price is 2.7 times its post-1975 mean and higher than in 98% of months. Of 37 months that started at 1.5 times the mean or more (two episodes, 1980-81 and 2011-13), 34 were followed by negative ten-year real returns, mean -3.5% a year. The fitted line gives -8.7% a year, but today's price lies beyond every starting point with a ten-year record, so this is extrapolation from about four independent decades.
+
+## 3. What matters for the future level
+
+By horizon:
+
+- **Weeks to months.** Close to unpredictable (Fama 1970). Changes in real yields and the dollar explain much of what happens but are themselves unforecastable; trend and positioning carry weak, noisy information. The board shows these as context, with fixed rules, not as forecasts.
+- **Years.** The balance between official demand and the opportunity cost of holding. If central banks keep buying near 1,000 t a year, the historical sensitivity to real rates understates support; if their buying slows, the pre-2022 relationship with real yields and the mean reversion in the real price reassert themselves. Erb and Harvey's dilemma is exactly this: mean reversion versus a structural break.
+- **Decades.** Gold has preserved purchasing power with a small real return and large swings. Its portfolio value depends on its correlation with stocks, which is not stable.
+
+Current reading (7 Dec 2026): near term, five headwinds (rising real yields, a firmer dollar, a tighter Fed path, falling inflation expectations, a negative 12-month trend), one tailwind (policy uncertainty) and three neutral; long term, central bank buying (321 t in Q3 2026, 41% above the five-year quarterly average) against a stretched valuation.
+
+## 4. Data streams
+
+Chosen (all free, no key):
+
+| Stream | Endpoint | Why |
+|---|---|---|
+| Gold, silver, platinum futures, EURUSD, S&P 500 | Yahoo Finance chart API | daily history since 2000, intraday-fresh |
+| Real yield, breakeven, 2-year, Fed funds, dollar, VIX, EPU, CPI | FRED `fredgraph.csv` | official, long history; fetched incrementally |
+| Geopolitical risk, daily | matteoiacoviello.com | the measure used in the literature |
+| Commitments of Traders, gold | CFTC Socrata API (`72hh-3qpy`, code 088691) | public domain, weekly |
+| Gold, silver, platinum monthly since 1960 | World Bank Pink Sheet | long history for the real price |
+| Central bank purchases, ETF flows | WGC Gold Demand Trends | entered by hand each quarter |
+| Live spot | gold-api.com | CORS-enabled, read in the browser |
+
+Rejected or postponed:
+
+- LBMA price JSON (`prices.lbma.org.uk`): returns 403 to scripts.
+- Stooq CSV: now behind a JavaScript challenge.
+- SPDR GLD holdings archive: works, but its terms forbid redistribution, so ETF holdings are not on the public board.
+- FRED's LBMA gold series: discontinued in 2022.
+- WGC ETF and central bank tables: behind a login; quarterly figures are entered by hand in `data/static/central_banks.json`.
+- Candidates for later: IMF reserve data (monthly central bank holdings by country), gold lease rates or forward rates (the carry in Jermann's model), Shanghai premium over London (Chinese physical demand), euro real yields for a euro-based investor.
+
+## 5. Rules and why they are fixed
+
+Each driver has one threshold rule (About tab). The thresholds are round numbers chosen from the economics (for example a quarter-point move in real yields over three months), not tuned on past gold prices, because tuning a handful of rules on one price series is how backtests overfit (Bailey et al. 2014; Harvey, Liu and Zhu 2016). The tally of tailwinds and headwinds is a summary of the evidence, not a forecast or a recommendation.

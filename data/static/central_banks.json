@@ -1,0 +1,41 @@
+{
+  "_note": "Entered by hand from World Gold Council, Gold Demand Trends. Update after each quarterly release (early Feb, early May, end Jul, end Oct/early Nov). Each figure uses the latest vintage the WGC published; WGC revises past quarters, and its totals include an estimate of unreported buying.",
+  "unit": "tonnes",
+  "annual": [
+    {"y": "2021", "t": 450.1, "vintage": "GDT FY2022"},
+    {"y": "2022", "t": 1081.9, "vintage": "GDT FY2023 (first published 1,135.7)"},
+    {"y": "2023", "t": 1050.8, "vintage": "GDT FY2024 (first published 1,037.4)"},
+    {"y": "2024", "t": 1092.4, "vintage": "GDT FY2025 (first published 1,044.6)"},
+    {"y": "2025", "t": 863.3, "vintage": "GDT FY2025"},
+    {"y": "2026 Q1-Q3", "t": 675.2, "vintage": "GDT Q3 2026", "partial": true}
+  ],
+  "avg_2010_2021": 473,
+  "quarterly": [
+    {"q": "Q3 2025", "t": 226.3},
+    {"q": "Q4 2025", "t": 209.9},
+    {"q": "Q1 2026", "t": 57.7},
+    {"q": "Q2 2026", "t": 296.3},
+    {"q": "Q3 2026", "t": 321.2}
+  ],
+  "quarterly_vintage": "GDT Q3 2026 (3 Nov 2026), Table 1",
+  "avg5y_quarter": 227,
+  "latest": {
+    "q": "Q3 2026",
+    "reported_t": 120,
+    "unreported_share": 0.63,
+    "buyers": [
+      {"name": "People's Bank of China", "t": 63},
+      {"name": "National Bank of Poland", "t": 40},
+      {"name": "National Bank of Kazakhstan", "t": 14},
+      {"name": "Central Bank of Uzbekistan", "t": 14},
+      {"name": "Czech National Bank", "t": 5},
+      {"name": "Central Bank of Russia", "t": -19}
+    ],
+    "etf_t": 211.2,
+    "etf_prev_t": -47.3
+  },
+  "sources": [
+    {"label": "WGC Gold Demand Trends Q3 2026: central banks", "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks"},
+    {"label": "WGC Gold Demand Trends full year 2025: central banks", "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks"}
+  ]
+}
