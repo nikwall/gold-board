@@ -35,11 +35,15 @@ TODAY = pd.Timestamp(dt.date.today())
 # --------------------------------------------------------------------------- fetch
 
 
-def get(url: str, timeout: int = 60, tries: int = 4) -> requests.Response:
+def get(url: str, timeout: int = 60, tries: int = 3, json: dict | None = None) -> requests.Response:
+    """GET (or POST with a JSON body) with retries and backoff."""
     err = ""
     for i in range(tries):
         try:
-            r = requests.get(url, headers=UA, timeout=timeout)
+            if json is None:
+                r = requests.get(url, headers=UA, timeout=timeout)
+            else:
+                r = requests.post(url, headers=UA, timeout=timeout, json=json)
             if r.status_code == 200:
                 return r
             err = f"HTTP {r.status_code}"
@@ -122,18 +126,67 @@ def yahoo(symbol: str):
     return fetch
 
 
-def fred(series_id: str, default_start: str = "2000-01-01"):
+# Rates, dollar, uncertainty and CPI come from the primary publishers. FRED republishes the same
+# series but resets connections from GitHub's runners, so the scheduled update cannot use it.
+def _frame(idx, vals) -> pd.DataFrame:
+    df = pd.DataFrame({"v": pd.to_numeric(pd.Series(list(vals)), errors="coerce").values}, index=pd.DatetimeIndex(idx))
+    df = df.dropna().sort_index()
+    return df[~df.index.duplicated(keep="last")]
+
+
+def treasury(curve: str, col: str, first_year: int):
+    """One maturity from the daily Treasury par yield curve ('nominal') or real yield curve ('real')."""
+    typ = {"nominal": "daily_treasury_yield_curve", "real": "daily_treasury_real_yield_curve"}[curve]
+
     def fetch(start):
-        cosd = (start or pd.Timestamp(default_start)).strftime("%Y-%m-%d")
-        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={cosd}"
-        time.sleep(1.5)  # FRED throttles bursts
-        df = pd.read_csv(io.StringIO(get(url, timeout=90).text))
-        df.columns = ["date", "v"]
-        df["v"] = pd.to_numeric(df["v"], errors="coerce")
-        df = df.dropna()
-        df.index = pd.to_datetime(df.pop("date"))
-        return df
+        frames = []
+        for y in range(first_year if start is None else start.year, TODAY.year + 1):
+            url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+                   f"daily-treasury-rates.csv/{y}/all?type={typ}&field_tdr_date_value={y}&page&_format=csv")
+            df = pd.read_csv(io.StringIO(get(url).text))
+            cols = {c.strip().upper(): c for c in df.columns}
+            frames.append(_frame(pd.to_datetime(df[cols["DATE"]], format="%m/%d/%Y"), df[cols[col]]))
+        return pd.concat(frames).sort_index()
     return fetch
+
+
+def nyfed_effr(start):
+    """Effective federal funds rate, New York Fed (published there since March 2016)."""
+    s = max(start or pd.Timestamp("2016-03-01"), pd.Timestamp("2016-03-01"))
+    j = get("https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json"
+            f"?startDate={s:%Y-%m-%d}&endDate={TODAY:%Y-%m-%d}").json()
+    rows = j.get("refRates", [])
+    return _frame(pd.to_datetime([x["effectiveDate"] for x in rows]), [x["percentRate"] for x in rows])
+
+
+def fed_broad_dollar(start):
+    """Nominal broad dollar index, Federal Reserve H.10 (the series FRED calls DTWEXBGS)."""
+    s = start or pd.Timestamp("2006-01-01")
+    url = ("https://www.federalreserve.gov/datadownload/Output.aspx?rel=H10&series=122e3bcb627e8e53f1bf72a1a09cfb81"
+           f"&lastobs=&from={s:%m/%d/%Y}&to={TODAY:%m/%d/%Y}&filetype=csv&label=include&layout=seriescolumn")
+    df = pd.read_csv(io.StringIO(get(url, timeout=120).text), skiprows=5)
+    return _frame(pd.to_datetime(df["Time Period"]), df["JRXWTFB_N.B"])
+
+
+def epu_daily(_start):
+    """Daily US economic policy uncertainty index, Baker, Bloom and Davis."""
+    df = pd.read_csv(io.StringIO(get("https://www.policyuncertainty.com/media/All_Daily_Policy_Data.csv", timeout=90).text))
+    df = df[df["year"] >= 2000]
+    return _frame(pd.to_datetime(df[["year", "month", "day"]]), df["daily_policy_index"])
+
+
+def bls_cpi(start):
+    """CPI-U all items, seasonally adjusted (BLS CUSR0000SA0, FRED's CPIAUCSL). Keyless API: ten years per call."""
+    rows = []
+    y0 = 1959 if start is None else start.year
+    for a in range(y0, TODAY.year + 1, 10):
+        j = get("https://api.bls.gov/publicAPI/v1/timeseries/data/",
+                json={"seriesid": ["CUSR0000SA0"], "startyear": str(a), "endyear": str(min(a + 9, TODAY.year))}).json()
+        if j.get("status") != "REQUEST_SUCCEEDED":
+            raise RuntimeError(f"BLS: {j.get('status')} {j.get('message')}")
+        rows += [(f"{d['year']}-{d['period'][1:]}-01", d["value"]) for d in j["Results"]["series"][0]["data"]
+                 if d["period"].startswith("M") and d["period"] != "M13"]
+    return _frame(pd.to_datetime([x[0] for x in rows]), [x[1] for x in rows])
 
 
 def gpr_daily(_start):
@@ -293,14 +346,15 @@ def build(offline: bool) -> dict:
     plat = s_of(cached("platinum_pl", yahoo("PL=F"), offline))
     eurusd = s_of(cached("eurusd", yahoo("EURUSD=X"), offline))
     spx = s_of(cached("spx", yahoo("^GSPC"), offline))
-    real10 = s_of(cached("fred_DFII10", fred("DFII10", "2003-01-01"), offline))
-    be10 = s_of(cached("fred_T10YIE", fred("T10YIE", "2003-01-01"), offline))
-    y2 = s_of(cached("fred_DGS2", fred("DGS2"), offline))
-    ff = s_of(cached("fred_DFF", fred("DFF"), offline))
-    dollar = s_of(cached("fred_DTWEXBGS", fred("DTWEXBGS", "2006-01-01"), offline))
-    vix = s_of(cached("fred_VIXCLS", fred("VIXCLS"), offline))
-    epu = s_of(cached("fred_USEPUINDXD", fred("USEPUINDXD"), offline))
-    cpi = s_of(cached("fred_CPIAUCSL", fred("CPIAUCSL", "1959-01-01"), offline))
+    real10 = s_of(cached("ust_real10", treasury("real", "10 YR", 2003), offline))
+    nom10 = s_of(cached("ust_nom10", treasury("nominal", "10 YR", 2003), offline))
+    be10 = (nom10 - real10).dropna()  # 10-year breakeven, as FRED's T10YIE defines it
+    y2 = s_of(cached("ust_nom2", treasury("nominal", "2 YR", 2000), offline))
+    ff = s_of(cached("nyfed_effr", nyfed_effr, offline))
+    dollar = s_of(cached("fed_broad_dollar", fed_broad_dollar, offline))
+    vix = s_of(cached("vix", yahoo("^VIX"), offline))
+    epu = s_of(cached("epu_daily", epu_daily, offline, full=True))
+    cpi = s_of(cached("bls_cpi", bls_cpi, offline))
     gpr = s_of(cached("gpr_daily", gpr_daily, offline, full=True))
     cot = cached("cftc_gold", cftc, offline)
     wb = cached("worldbank_monthly", worldbank, offline, full=True)
@@ -434,7 +488,7 @@ def build(offline: bool) -> dict:
             rule="Headwind if the 10-year TIPS yield rose more than 0.25 pp over three months; tailwind if it fell more than 0.25 pp.",
             phrase={1: f"falling real yields ({last:.2f}%)", -1: f"rising real yields ({last:.2f}%{', ' + ctx if ctx else ''})", 0: f"real yields ({last:.2f}%)"}[sig],
             refs=["barsky1988", "erb2013", "jermann2025", "chicagofed2021"], unit="%",
-            spark=spark(real10), hist=hist(real10), source="FRED DFII10")
+            spark=spark(real10), hist=hist(real10), source="US Treasury, daily real yield curve (10 years)")
 
     # 2 dollar
     if len(dollar):
@@ -447,7 +501,7 @@ def build(offline: bool) -> dict:
             reading="Gold is priced in dollars; a stronger dollar makes it dearer for everyone else and has tended to push the dollar price down.",
             rule="Headwind if the trade-weighted dollar rose more than 2% over three months; tailwind if it fell more than 2%.",
             phrase={1: "a weaker dollar", -1: "a firmer dollar", 0: "the dollar"}[sig],
-            refs=["capie2005"], unit="index", spark=spark(dollar), hist=hist(dollar), source="FRED DTWEXBGS")
+            refs=["capie2005"], unit="index", spark=spark(dollar), hist=hist(dollar), source="Federal Reserve H.10, nominal broad dollar index")
 
     # 3 policy path (2-year yield)
     if len(y2):
@@ -460,7 +514,7 @@ def build(offline: bool) -> dict:
             reading="The two-year yield prices the Fed's next moves. Expected hikes lift the cost of carry for gold.",
             rule="Headwind if the 2-year yield rose more than 0.25 pp over three months; tailwind if it fell more than 0.25 pp.",
             phrase={1: "markets pricing rate cuts", -1: "markets pricing tighter Fed policy", 0: "the Fed path"}[sig],
-            refs=["barsky1988", "jermann2025"], unit="%", spark=spark(y2), hist=hist(y2), source="FRED DGS2")
+            refs=["barsky1988", "jermann2025"], unit="%", spark=spark(y2), hist=hist(y2), source="US Treasury, daily par yield curve (2 years)")
 
     # 4 inflation expectations
     if len(be10):
@@ -473,7 +527,7 @@ def build(offline: bool) -> dict:
             reading="Rising inflation expectations drove gold in the 1970s; since then the real yield has mattered more, and gold hedges inflation only over very long horizons.",
             rule="Tailwind if the 10-year breakeven rose more than 0.15 pp over three months; headwind if it fell more than 0.15 pp.",
             phrase={1: "rising inflation expectations", -1: "falling inflation expectations", 0: "inflation expectations"}[sig],
-            refs=["chicagofed2021", "erb2013", "jastram1977"], unit="%", spark=spark(be10), hist=hist(be10), source="FRED T10YIE")
+            refs=["chicagofed2021", "erb2013", "jastram1977"], unit="%", spark=spark(be10), hist=hist(be10), source="US Treasury: 10-year nominal minus 10-year real yield")
 
     # 5 market stress
     if len(vix):
@@ -485,7 +539,7 @@ def build(offline: bool) -> dict:
             reading="In stock-market stress gold has acted as a short-lived safe haven; calm markets offer no such bid.",
             rule="Tailwind if the VIX is above 25 (stress); otherwise neutral.",
             phrase={1: "equity-market stress", 0: "calm equity markets"}[sig],
-            refs=["baur2010a", "baur2010b"], unit="index", spark=spark(vix, 1), hist=hist(vix, nd=1), source="FRED VIXCLS")
+            refs=["baur2010a", "baur2010b"], unit="index", spark=spark(vix, 1), hist=hist(vix, nd=1), source="Cboe VIX via Yahoo Finance")
 
     # 6 geopolitical risk
     if len(gpr):
@@ -515,7 +569,7 @@ def build(offline: bool) -> dict:
             rule="Tailwind if the 30-day mean is more than 25% above its 3-year median; headwind if more than 20% below.",
             phrase={1: "high policy uncertainty", -1: "receding policy uncertainty", 0: "policy uncertainty"}[sig],
             refs=["oconnor2015", "chicagofed2021"], unit="index", spark=spark(m30, 0), hist=hist(m30, nd=0),
-            source="FRED USEPUINDXD (Baker, Bloom & Davis)")
+            source="policyuncertainty.com (Baker, Bloom & Davis)")
 
     # 8 trend (time-series momentum)
     last = float(gold.iloc[-1])
@@ -571,7 +625,7 @@ def build(offline: bool) -> dict:
         rule="Headwind for the 10-year horizon if the real price exceeds 1.5x its post-1975 average; tailwind below 0.8x.",
         phrase={1: "a cheap real price", -1: f"a real price {ratio:.1f} times its long-run average", 0: "a fair real price"}[sig],
         refs=["erb2013", "barro2016", "jastram1977"], unit="x",
-        spark=[r(v / lr_mean, 2) for v in real_m.iloc[-121:].values], hist=None, source="World Bank, FRED CPI, own calculation")
+        spark=[r(v / lr_mean, 2) for v in real_m.iloc[-121:].values], hist=None, source="World Bank, BLS CPI, own calculation")
 
     out["drivers"] = drivers
 

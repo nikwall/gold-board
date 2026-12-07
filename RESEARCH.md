@@ -15,10 +15,10 @@ Two facts discipline every claim about gold:
 
 | Driver | Mechanism | Main evidence | Sign for gold | On the board |
 |---|---|---|---|---|
-| Real interest rate | Opportunity cost of a non-yielding asset | Barsky and Summers (1988); Erb and Harvey (2013); Barsky et al. (2021); Jermann (2025) | negative | 10-year TIPS yield (FRED DFII10); rolling sensitivity |
-| Policy path | Expected short rates feed real rates | Jermann (2025) | negative | 2-year Treasury yield (DGS2) |
-| US dollar | Gold is priced in dollars | Capie, Mills and Wood (2005) | negative | broad trade-weighted dollar (DTWEXBGS) |
-| Inflation expectations | Store of value against debasement | Jastram (1977); Barsky et al. (2021); Erb and Harvey (2013) | positive, weak after the 1970s | 10-year breakeven (T10YIE) |
+| Real interest rate | Opportunity cost of a non-yielding asset | Barsky and Summers (1988); Erb and Harvey (2013); Barsky et al. (2021); Jermann (2025) | negative | 10-year TIPS yield (US Treasury); rolling sensitivity |
+| Policy path | Expected short rates feed real rates | Jermann (2025) | negative | 2-year Treasury yield (US Treasury) |
+| US dollar | Gold is priced in dollars | Capie, Mills and Wood (2005) | negative | nominal broad dollar index (Fed H.10) |
+| Inflation expectations | Store of value against debasement | Jastram (1977); Barsky et al. (2021); Erb and Harvey (2013) | positive, weak after the 1970s | 10-year breakeven (nominal minus real 10-year yield) |
 | Equity stress | Short-lived safe haven | Baur and Lucey (2010); Baur and McDermott (2010) | positive in crashes | VIX; safe-haven test |
 | Geopolitical risk | Hedge against threats, less against realised acts | Baur and Smales (2020); Caldara and Iacoviello (2022) | positive | daily GPR index |
 | Policy uncertainty | Demand for assets outside the system | O'Connor et al. (2015) | positive | EPU index (Baker, Bloom and Davis) |
@@ -52,7 +52,12 @@ Chosen (all free, no key):
 | Stream | Endpoint | Why |
 |---|---|---|
 | Gold, silver, platinum futures, EURUSD, S&P 500 | Yahoo Finance chart API | daily history since 2000, intraday-fresh |
-| Real yield, breakeven, 2-year, Fed funds, dollar, VIX, EPU, CPI | FRED `fredgraph.csv` | official, long history; fetched incrementally |
+| Real and nominal Treasury yields (breakeven = nominal minus real) | US Treasury daily yield curve CSV | primary source; fetched by year, incrementally |
+| Fed funds rate | New York Fed markets API | primary source, since 2016 |
+| Broad dollar index | Federal Reserve H.10 data download | primary source |
+| VIX | Yahoo Finance (^VIX) | daily |
+| Economic policy uncertainty, daily | policyuncertainty.com | the measure used in the literature |
+| US CPI | BLS public API (keyless, ten years per call) | primary source |
 | Geopolitical risk, daily | matteoiacoviello.com | the measure used in the literature |
 | Commitments of Traders, gold | CFTC Socrata API (`72hh-3qpy`, code 088691) | public domain, weekly |
 | Gold, silver, platinum monthly since 1960 | World Bank Pink Sheet | long history for the real price |
@@ -65,6 +70,7 @@ Rejected or postponed:
 - Stooq CSV: now behind a JavaScript challenge.
 - SPDR GLD holdings archive: works, but its terms forbid redistribution, so ETF holdings are not on the public board.
 - FRED's LBMA gold series: discontinued in 2022.
+- FRED itself: worked locally but resets connections from GitHub's runners (found 7 Dec 2026), so every series it carried is now read from its primary publisher.
 - WGC ETF and central bank tables: behind a login; quarterly figures are entered by hand in `data/static/central_banks.json`.
 - Candidates for later: IMF reserve data (monthly central bank holdings by country), gold lease rates or forward rates (the carry in Jermann's model), Shanghai premium over London (Chinese physical demand), euro real yields for a euro-based investor.
 

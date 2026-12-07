@@ -370,14 +370,14 @@ const SOURCES = {
   platinum_pl: ["Platinum futures (PL=F)", "Yahoo Finance", "daily"],
   eurusd: ["EUR/USD", "Yahoo Finance", "daily"],
   spx: ["S&P 500 index", "Yahoo Finance", "daily"],
-  fred_DFII10: ["10-year TIPS real yield (DFII10)", "FRED, St. Louis Fed", "daily"],
-  fred_T10YIE: ["10-year breakeven inflation (T10YIE)", "FRED", "daily"],
-  fred_DGS2: ["2-year Treasury yield (DGS2)", "FRED", "daily"],
-  fred_DFF: ["Fed funds rate (DFF)", "FRED", "daily"],
-  fred_DTWEXBGS: ["Broad trade-weighted dollar (DTWEXBGS)", "FRED", "weekly release"],
-  fred_VIXCLS: ["VIX (VIXCLS)", "FRED", "daily"],
-  fred_USEPUINDXD: ["Economic policy uncertainty (USEPUINDXD)", "FRED; Baker, Bloom & Davis", "daily"],
-  fred_CPIAUCSL: ["US CPI (CPIAUCSL)", "FRED; BLS", "monthly"],
+  ust_real10: ["10-year real yield (TIPS)", "US Treasury, daily real yield curve", "daily"],
+  ust_nom10: ["10-year Treasury yield (for the breakeven)", "US Treasury, daily par yield curve", "daily"],
+  ust_nom2: ["2-year Treasury yield", "US Treasury, daily par yield curve", "daily"],
+  nyfed_effr: ["Effective fed funds rate", "Federal Reserve Bank of New York", "daily"],
+  fed_broad_dollar: ["Nominal broad dollar index", "Federal Reserve, H.10 release", "weekly release"],
+  vix: ["VIX", "Cboe, via Yahoo Finance", "daily"],
+  epu_daily: ["Economic policy uncertainty, daily", "Baker, Bloom & Davis (policyuncertainty.com)", "daily"],
+  bls_cpi: ["US CPI, all items, seasonally adjusted", "Bureau of Labor Statistics", "monthly"],
   gpr_daily: ["Geopolitical risk index, daily", "Caldara & Iacoviello", "weekly release"],
   cftc_gold: ["Commitments of Traders, gold", "CFTC", "weekly"],
   worldbank_monthly: ["Gold, silver, platinum since 1960", "World Bank Pink Sheet", "monthly"],
@@ -413,7 +413,7 @@ function renderAbout() {
     <table class="src"><tr><th>Series</th><th>Source</th><th>Frequency</th></tr>${rows}
       <tr><td>Central bank purchases, ETF flows</td><td>World Gold Council, Gold Demand Trends</td><td>quarterly, entered by hand</td></tr>
       <tr><td>Live spot price</td><td>gold-api.com</td><td>every minute in the browser</td></tr></table>
-    <p class="note">Daily prices are COMEX front-month futures, which sit slightly above spot. Real yields, the dollar and volatility come from FRED with a lag of one to five days. All computed values are in <a href="data/board.json">data/board.json</a>.</p>
+    <p class="note">Daily prices are COMEX front-month futures, which sit slightly above spot. Yields, the dollar and the Fed funds rate come straight from the Treasury and the Federal Reserve, with a lag of one to five days; the 10-year breakeven is the nominal minus the real 10-year yield. All computed values are in <a href="data/board.json">data/board.json</a>.</p>
   </div>
   <div class="block">
     <h2 style="font-size:19px">Methods</h2>
