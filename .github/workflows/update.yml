@@ -31,7 +31,7 @@ jobs:
           key: series-${{ github.run_id }}
           restore-keys: series-
       - run: pip install -r pipeline/requirements.txt
-      - run: python pipeline/update.py
+      - run: python -u pipeline/update.py
       - name: commit board
         run: |
           git config user.name "gold-board bot"

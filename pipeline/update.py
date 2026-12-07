@@ -90,6 +90,7 @@ def cached(name: str, fetch, offline: bool, full: bool = False) -> pd.DataFrame:
         except Exception as e:  # keep the board alive on the last good copy
             STATUS[name] = {"ok": False, "note": str(e)[:160]}
             df = old
+        print(f"  {name}: {'ok' if STATUS[name]['ok'] else 'FAILED ' + STATUS[name]['note']} ({len(df)} rows)", flush=True)
     if not df.empty:
         STATUS[name]["last"] = df.index[-1].strftime("%Y-%m-%d")
     return df
