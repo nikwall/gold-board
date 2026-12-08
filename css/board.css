@@ -145,6 +145,18 @@ details.more[open] summary::before { content: "\2212 "; }
 .chart-head { margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .chart-head h2 { font-size: 19px; }
 
+/* legends, forecast tables, headlines */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); margin: 2px 0 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { flex: none; }
+table.src.fc td:not(:first-child), table.src.fc th:not(:first-child) { text-align: right; }
+table.src td .small, table.src td.small { font-size: 12px; }
+.nw { white-space: nowrap; }
+ul.news { list-style: none; padding: 0; margin: 8px 0 10px; font-size: 14px; }
+ul.news li { padding: 8px 0; border-top: 1px solid var(--line); }
+ul.news li .small { display: block; font-size: 12px; margin-top: 2px; }
+details.more > table.src { margin-top: 10px; }
+
 /* stats */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px 20px; margin: 10px 0 14px; }
 .stat .k { font-size: 12px; color: var(--ink-2); }
@@ -179,6 +191,9 @@ ul.plain li { margin-bottom: 6px; }
 @media (max-width: 420px) {
   .hero .price { font-size: 50px; }
   .lead { font-size: 17px; }
-  nav.tabs { gap: 18px; }
+  nav.tabs { gap: 16px; }
+  nav.tabs a { font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+
+details.more + p.note { margin-top: 12px; }

@@ -92,7 +92,10 @@ function bisect(ts, t) {
 
 /**
  * Line chart over time.
- * o = { t:[ms], y:[num|null], band:{lo:[],hi:[]}, refs:[{y,label}], fmt, dateFmt, height, area, zero, yMin, yMax, label }
+ * o = { t:[ms], y:[num|null], band:{lo:[],hi:[]}, refs:[{y,label}], fmt, dateFmt, height, area, zero, yMin, yMax, label,
+ *       proj:{t:[ms], y:[], bands:[{lo:[],hi:[],op}], label},   dotted continuation with interval bands
+ *       marks:[{t, y, lo, hi, tip}],                            grey dots with a range whisker (forecasters)
+ *       y2:{y:[], label}, y1label }                             second series in grey, same axis
  */
 export function lineChart(host, o) {
   host.setAttribute("role", "img");
@@ -105,12 +108,18 @@ export function lineChart(host, o) {
     if (!idx.length) return;
     const ts = idx.map((i) => o.t[i]), ys = idx.map((i) => o.y[i]);
     const lo = o.band ? idx.map((i) => o.band.lo[i]) : null, hi = o.band ? idx.map((i) => o.band.hi[i]) : null;
-    let mn = Math.min(...ys, ...(lo || []).filter((v) => v != null)), mx = Math.max(...ys, ...(hi || []).filter((v) => v != null));
+    const y2 = o.y2 ? idx.map((i) => o.y2.y[i]) : null;
+    const P = o.proj, MK = o.marks || [];
+    const num = (a) => (a || []).filter((v) => v != null && isFinite(v));
+    const pVals = P ? [...num(P.y), ...(P.bands || []).flatMap((b) => [...num(b.lo), ...num(b.hi)])] : [];
+    const mVals = MK.flatMap((m) => num([m.y, m.lo, m.hi]));
+    let mn = Math.min(...ys, ...num(lo), ...num(y2), ...pVals, ...mVals), mx = Math.max(...ys, ...num(hi), ...num(y2), ...pVals, ...mVals);
     (o.refs || []).forEach((r) => { mn = Math.min(mn, r.y); mx = Math.max(mx, r.y); });
     if (o.zero) { mn = Math.min(mn, 0); mx = Math.max(mx, 0); }
     if (o.yMin != null) mn = o.yMin; if (o.yMax != null) mx = o.yMax;
     const yt = niceTicks(mn, mx, H < 160 ? 3 : 4);
-    const t0 = ts[0], t1 = ts[ts.length - 1];
+    const t0 = ts[0], tLast = ts[ts.length - 1];
+    const t1 = Math.max(tLast, ...(P ? P.t : []), ...MK.map((m) => m.t + 12 * 864e5));
     const X = (t) => M.l + ((t - t0) / (t1 - t0 || 1)) * (W - M.l - M.r);
     const Y = (v) => M.t + (1 - (v - yt.lo) / (yt.hi - yt.lo)) * (H - M.t - M.b);
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, height: H });
@@ -130,15 +139,39 @@ export function lineChart(host, o) {
       for (let i = ts.length - 1; i >= 0; i--) if (lo[i] != null) d += `L${X(ts[i]).toFixed(1)},${Y(lo[i]).toFixed(1)}`;
       s("path", { d: d + "Z", fill: "rgba(154,117,32,0.13)", stroke: "none" }, svg);
     }
+    // projection: bands, then a dotted line, behind the observed series
+    const bandPath = (tt, a, b) => {
+      let p = "";
+      tt.forEach((t, i) => { if (b[i] != null) p += `${p ? "L" : "M"}${X(t).toFixed(1)},${Y(b[i]).toFixed(1)}`; });
+      for (let i = tt.length - 1; i >= 0; i--) if (a[i] != null) p += `L${X(tt[i]).toFixed(1)},${Y(a[i]).toFixed(1)}`;
+      return p ? p + "Z" : "";
+    };
+    if (P) {
+      s("line", { x1: X(tLast), x2: X(tLast), y1: M.t, y2: H - M.b, stroke: C.line2, "stroke-width": 1, "stroke-dasharray": "2 3" }, svg);
+      (P.bands || []).forEach((b) => { const p = bandPath(P.t, b.lo, b.hi); if (p) s("path", { d: p, fill: `rgba(154,117,32,${b.op ?? 0.10})`, stroke: "none" }, svg); });
+      const pd = P.t.map((t, i) => (P.y[i] == null ? "" : `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(P.y[i]).toFixed(1)}`)).join("");
+      s("path", { d: pd, fill: "none", stroke: C.gold, "stroke-width": 2, "stroke-dasharray": "0.1 4.5", "stroke-linecap": "round" }, svg);
+    }
     let d = "";
     ts.forEach((t, i) => { d += `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(ys[i]).toFixed(1)}`; });
-    if (o.area) s("path", { d: `${d}L${X(t1).toFixed(1)},${Y(yt.lo)}L${X(t0).toFixed(1)},${Y(yt.lo)}Z`, fill: "rgba(154,117,32,0.08)" }, svg);
+    if (o.area) s("path", { d: `${d}L${X(tLast).toFixed(1)},${Y(yt.lo)}L${X(t0).toFixed(1)},${Y(yt.lo)}Z`, fill: "rgba(154,117,32,0.08)" }, svg);
+    if (y2) {
+      let d2 = "";
+      ts.forEach((t, i) => { if (y2[i] != null) d2 += `${d2 ? "L" : "M"}${X(t).toFixed(1)},${Y(y2[i]).toFixed(1)}`; });
+      s("path", { d: d2, fill: "none", stroke: C.ink2, "stroke-width": 1.5, "stroke-dasharray": "5 3", "stroke-linejoin": "round" }, svg);
+    }
+    // forecasters' marks: grey dot and range whisker
+    MK.forEach((m) => {
+      const x = X(m.t);
+      if (m.lo != null && m.hi != null && m.hi > m.lo) s("line", { x1: x, x2: x, y1: Y(m.lo), y2: Y(m.hi), stroke: C.ink2, "stroke-width": 1.5, "stroke-linecap": "round" }, svg);
+      s("circle", { cx: x, cy: Y(m.y), r: 4, fill: C.ink2, stroke: C.white, "stroke-width": 1.5 }, svg);
+    });
     (o.refs || []).forEach((r) => {
       s("line", { x1: M.l, x2: W - M.r, y1: Y(r.y), y2: Y(r.y), stroke: C.ink2, "stroke-width": 1 }, svg);
       if (r.label) { const tx = s("text", { x: M.l + 2, y: Y(r.y) - 5 }, svg); tx.textContent = r.label; }
     });
     s("path", { d, fill: "none", stroke: C.gold, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
-    s("circle", { cx: X(t1), cy: Y(ys[ys.length - 1]), r: 4, fill: C.gold, stroke: C.white, "stroke-width": 2 }, svg);
+    s("circle", { cx: X(tLast), cy: Y(ys[ys.length - 1]), r: 4, fill: C.gold, stroke: C.white, "stroke-width": 2 }, svg);
     // crosshair
     const g = s("g", { opacity: 0 }, svg);
     const vl = s("line", { y1: M.t, y2: H - M.b, stroke: C.line2, "stroke-width": 1 }, g);
@@ -149,12 +182,31 @@ export function lineChart(host, o) {
       const box = svg.getBoundingClientRect();
       const px = (ev.clientX - box.left) * (W / box.width);
       const t = t0 + ((px - M.l) / (W - M.l - M.r)) * (t1 - t0);
-      const i = bisect(ts, t);
-      const x = X(ts[i]), y = Y(ys[i]);
+      const grey = (x) => `<span style="color:${C.ink2}">${x}</span>`;
+      // a forecaster's mark near the pointer wins
+      const mk = MK.map((m) => [m, Math.abs(X(m.t) - px)]).filter(([, dx]) => dx < 14).sort((a, b) => a[1] - b[1])[0];
+      let x, y, html;
+      if (mk) {
+        const m = mk[0]; x = X(m.t); y = Y(m.y);
+        dot.setAttribute("fill", C.ink2);
+        html = m.tip || `${dateFmt(m.t)}<br><b>${fmt(m.y)}</b>`;
+      } else if (P && t > tLast + (t1 - t0) * 0.004) {
+        const j = bisect(P.t, t);
+        x = X(P.t[j]); y = Y(P.y[j]);
+        dot.setAttribute("fill", C.gold);
+        html = `${dateFmt(P.t[j])} ${grey(P.label || "projection")}<br><b>${fmt(P.y[j])}</b>`;
+        const b = (P.bands || []).at(-1);
+        if (b && b.lo[j] != null) html += ` ${grey(`(90%: ${fmt(b.lo[j])} to ${fmt(b.hi[j])})`)}`;
+      } else {
+        const i = bisect(ts, t);
+        x = X(ts[i]); y = Y(ys[i]);
+        dot.setAttribute("fill", C.gold);
+        html = `${dateFmt(ts[i])}<br>${o.y1label ? grey(o.y1label) + " " : ""}<b>${fmt(ys[i])}</b>`;
+        if (lo && lo[i] != null) html += ` ${grey(`(${fmt(lo[i])} to ${fmt(hi[i])})`)}`;
+        if (y2 && y2[i] != null) html += `<br>${grey(o.y2.label || "")} <b>${fmt(y2[i])}</b>`;
+      }
       vl.setAttribute("x1", x); vl.setAttribute("x2", x); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
       g.setAttribute("opacity", 1);
-      let html = `${dateFmt(ts[i])}<br><b>${fmt(ys[i])}</b>`;
-      if (lo && lo[i] != null) html += ` <span style="color:${C.ink2}">(${fmt(lo[i])} to ${fmt(hi[i])})</span>`;
       tip.innerHTML = html; tip.classList.add("on");
       placeTip(host, tip, x * (box.width / W), y * (box.height / H));
     };
@@ -278,6 +330,7 @@ export function sparkline(svg, vals) {
 export function tileSpark(host, vals, o = {}) {
   const v = vals.filter((x) => x != null);
   if (v.length < 2) return;
+  if (o.proj) return tileSparkProj(host, v, o);
   mount(host, (W) => {
     const H = o.height || 36, p = 3;
     const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }, host);
@@ -299,5 +352,26 @@ export function tileSpark(host, vals, o = {}) {
     const X = (i) => p + (i / (v.length - 1)) * (W - 2 * p);
     s("path", { d: v.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(x).toFixed(1)}`).join(""), fill: "none", stroke: C.gold, "stroke-width": 1.5, "stroke-linejoin": "round" }, svg);
     s("circle", { cx: X(v.length - 1), cy: Y(v[v.length - 1]), r: 2.6, fill: C.gold }, svg);
+  });
+}
+
+/* Tile sparkline with a dotted projection: history spans `o.histDays`, projection points carry days ahead. */
+function tileSparkProj(host, v, o) {
+  mount(host, (W) => {
+    const H = o.height || 36, p = 3, Pj = o.proj;
+    const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }, host);
+    const all = [...v, ...Pj.v, ...Pj.lo.filter((x) => x != null), ...Pj.hi.filter((x) => x != null)];
+    const mn = Math.min(...all), mx = Math.max(...all);
+    const span = o.histDays + Math.max(...Pj.days);
+    const X = (day) => p + ((day + o.histDays) / span) * (W - 2 * p);
+    const Y = (x) => p + (1 - (x - mn) / (mx - mn || 1)) * (H - 2 * p);
+    const hx = (i) => X(-o.histDays + (i / (v.length - 1)) * o.histDays);
+    let band = "";
+    Pj.days.forEach((d, i) => { if (Pj.hi[i] != null) band += `${band ? "L" : "M"}${X(d).toFixed(1)},${Y(Pj.hi[i]).toFixed(1)}`; });
+    for (let i = Pj.days.length - 1; i >= 0; i--) if (Pj.lo[i] != null) band += `L${X(Pj.days[i]).toFixed(1)},${Y(Pj.lo[i]).toFixed(1)}`;
+    if (band) s("path", { d: band + "Z", fill: "rgba(154,117,32,0.12)" }, svg);
+    s("path", { d: Pj.days.map((d, i) => `${i ? "L" : "M"}${X(d).toFixed(1)},${Y(Pj.v[i]).toFixed(1)}`).join(""), fill: "none", stroke: C.gold, "stroke-width": 1.5, "stroke-dasharray": "0.1 3.5", "stroke-linecap": "round" }, svg);
+    s("path", { d: v.map((x, i) => `${i ? "L" : "M"}${hx(i).toFixed(1)},${Y(x).toFixed(1)}`).join(""), fill: "none", stroke: C.gold, "stroke-width": 1.5, "stroke-linejoin": "round" }, svg);
+    s("circle", { cx: hx(v.length - 1), cy: Y(v[v.length - 1]), r: 2.6, fill: C.gold }, svg);
   });
 }

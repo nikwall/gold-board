@@ -63,6 +63,13 @@ Chosen (all free, no key):
 | Gold, silver, platinum monthly since 1960 | World Bank Pink Sheet | long history for the real price |
 | Central bank purchases, ETF flows | WGC Gold Demand Trends | entered by hand each quarter |
 | Live spot | gold-api.com | CORS-enabled, read in the browser |
+| Gold implied volatility (GVZ), 3-month bill | Yahoo Finance (^GVZ); US Treasury curve | inputs of the forecasts |
+| COMEX gold futures curve | Yahoo Finance (`GCG27.CMX` etc., even months, two years) | sourced projection for the price |
+| Forward yields; MOVE index | Treasury par and real curves; Yahoo Finance (^MOVE) | sourced projections for the 2-year, real and breakeven yields |
+| FOMC projections of the fed funds rate | federalreserve.gov, Summary of Economic Projections table | the Fed's own path, median and range |
+| VIX term structure, VVIX | Yahoo Finance (^VIX3M, ^VIX6M, ^VIX1Y, ^VVIX) | sourced projection for the VIX |
+| Bank gold price targets | bank research as reported by Kitco, investingLive, Newsquawk; entered by hand in `data/static/targets.json` | what forecasters expect |
+| Headlines on gold forecasts | Google News RSS | automatic feed of new targets, unchecked |
 
 Rejected or postponed:
 
@@ -77,3 +84,23 @@ Rejected or postponed:
 ## 5. Rules and why they are fixed
 
 Each driver has one threshold rule (About tab). The thresholds are round numbers chosen from the economics (for example a quarter-point move in real yields over three months), not tuned on past gold prices, because tuning a handful of rules on one price series is how backtests overfit (Bailey et al. 2014; Harvey, Liu and Zhu 2016). The tally of tailwinds and headwinds is a summary of the evidence, not a forecast or a recommendation.
+
+## 6. Projections from sources
+
+Every dotted line on the board is a projection someone else publishes; the board adds only the band, and says how.
+
+- **Gold.** The COMEX futures curve. For gold it is not a forecast: futures exceed spot by the cost of carry, almost entirely the interest rate, and have little power to predict later spot prices (Fama and French 1987). Band: lognormal with Cboe gold implied volatility (GVZ), widening with the square root of time. Holding a short-dated implied volatility over two years likely overstates the long end, since gold's volatility reverts toward about 16%.
+- **2-year yield.** Forward rates from the Treasury par curve (par yields treated as zero-coupon yields). Band: MOVE index in basis points a year, normal, square root of time. The FOMC's year-end fed funds medians and ranges sit beside it as grey dots; the 2-year yield tracks the expected average policy rate.
+- **10-year real yield and breakeven.** Five-year-forward 10-year yields from the real and nominal curves. The real-yield band borrows nominal volatility (no option market prices real yields), and the breakeven has none.
+- **VIX.** Forward values from the 3-month, 6-month and 1-year VIX indices. Band from VVIX for the first 30 days only, because VVIX prices one month.
+- **Bank targets.** Latest published figure per bank and horizon, checked against the cited article, kept six months. They are point forecasts without odds, so they are shown, not scored.
+
+## 7. The board's own forecasts
+
+Every trading day the board forecasts the gold price one week, one month and one year ahead as a full distribution, logs the forecast before its outcome exists (`data/forecasts.json`, append-only, written by the scheduled workflow with `--record`), and scores it by the log rule once the target close has settled (Gneiting and Raftery 2007).
+
+- **Forecasters.** The board: Student-t (degrees of freedom 4 + n/5, so fat tails at one week and near-normal at one year); variance blends GVZ and RiskMetrics realised volatility and reverts to 16% a year with a 63-day half-life; centre = 3-month bill plus 0.2 × 16% in the direction of the 12-month trend over the bill (time-series momentum, Moskowitz, Ooi and Pedersen 2012). Yardsticks: market-implied (normal, centre = carry, volatility = GVZ) and a random walk (normal, zero drift, past-year volatility).
+- **Timing.** Origin = last settled close (bars dated before the run's UTC date); target = first close on or after the origin plus one week, one month or one year.
+- **Scores.** Log density of the realised log return (nats); PIT for coverage of the 50% and 90% ranges; differences with Newey-West intervals (lags = trading days in the horizon), because daily forecasts overlap.
+- **Backtest, 2 Jan 2009 to 5 Dec 2025, as of 8 Dec 2026.** Board minus random walk: +0.05 at one week (90% interval +0.02 to +0.08), +0.01 at one month (−0.01 to +0.03), +0.22 at one year (+0.04 to +0.40). Board minus market-implied: +0.02, +0.02 and +0.12. Board 90% coverage 0.91, 0.91, 0.89; random walk at one year 0.79. Without the trend tilt the one-year edge is +0.17, so most of it comes from volatility reverting toward its long-run level. The 16% was set with this sample in view, which flatters the backtest slightly; the live log is the clean test.
+- **Fixed.** Parameters set 8 Dec 2026. Any change gets a date and leaves logged forecasts untouched.

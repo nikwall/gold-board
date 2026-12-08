@@ -7,11 +7,14 @@ writes data/board.json for the page.
 
     python pipeline/update.py            fetch, compute, write
     python pipeline/update.py --offline  rebuild from the cache only
+    python pipeline/update.py --record   also add today's forecasts to data/forecasts.json (the
+                                         scheduled GitHub run does this; local runs only display them)
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import io
 import json
 import math
@@ -24,10 +27,13 @@ import numpy as np
 import pandas as pd
 import requests
 
+import forecast
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE = ROOT / "data" / "cache"
 STATIC = ROOT / "data" / "static"
 OUT = ROOT / "data" / "board.json"
+FORECAST_LOG = ROOT / "data" / "forecasts.json"
 UA = {"User-Agent": "Mozilla/5.0 (compatible; gold-board/1.0)"}
 STATUS: dict[str, dict] = {}
 TODAY = pd.Timestamp(dt.date.today())
@@ -239,6 +245,143 @@ def worldbank(_start):
 # --------------------------------------------------------------------------- helpers
 
 
+# --------------------------------------------------------------------------- snapshots for projections
+# Read fresh on every run; no history is kept. A failure drops that projection and shows in the status.
+
+def yahoo_last(symbol: str, max_age_days: int = 7):
+    """Latest daily close of a Yahoo symbol as (value, ISO date), or None if missing or stale."""
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol)}?interval=1d&range=10d"
+        j = get(url, timeout=30, tries=2).json()["chart"]["result"][0]
+        pairs = [(t, c) for t, c in zip(j["timestamp"], j["indicators"]["quote"][0]["close"]) if c]
+        t, c = pairs[-1]
+        day = dt.datetime.fromtimestamp(t + 6 * 3600, dt.timezone.utc).date()
+        if (TODAY.date() - day).days > max_age_days:
+            return None
+        return float(c), day.isoformat()
+    except Exception:
+        return None
+
+
+def gc_curve() -> list[dict]:
+    """COMEX gold futures for the even contract months of the next two years (CME data via Yahoo)."""
+    codes = {2: "G", 4: "J", 6: "M", 8: "Q", 10: "V", 12: "Z"}
+    out = []
+    for k in range(26):
+        m = TODAY + pd.DateOffset(months=k)
+        if m.month not in codes:
+            continue
+        expiry = pd.Timestamp(m.year, m.month, 1) + pd.offsets.BMonthEnd(0) - pd.offsets.BDay(2)  # third-last business day
+        if expiry <= TODAY + pd.Timedelta(days=35):  # the delivery-month contract trades thinly; GC=F has rolled past it
+            continue
+        sym = f"GC{codes[m.month]}{m.year % 100:02d}.CMX"
+        last = yahoo_last(sym)
+        if last:
+            out.append({"sym": sym, "t": expiry.strftime("%Y-%m-%d"), "usd": round(last[0], 1), "asof": last[1]})
+    newest = max((x["asof"] for x in out), default=None)
+    # drop stale quotes: a contract without trades for days would bend the curve
+    return [x for x in out if (pd.Timestamp(newest) - pd.Timestamp(x["asof"])).days <= 3]
+
+
+TSY_MAT = {"1 MO": 1 / 12, "1.5 MONTH": 1.5 / 12, "2 MO": 2 / 12, "3 MO": 0.25, "4 MO": 4 / 12, "6 MO": 0.5, "1 YR": 1,
+           "2 YR": 2, "3 YR": 3, "5 YR": 5, "7 YR": 7, "10 YR": 10, "20 YR": 20, "30 YR": 30}
+
+
+def treasury_curve_latest(curve: str) -> dict | None:
+    """Latest daily Treasury par curve (nominal or real) as maturities in years and yields in %."""
+    typ = {"nominal": "daily_treasury_yield_curve", "real": "daily_treasury_real_yield_curve"}[curve]
+    for y in (TODAY.year, TODAY.year - 1):
+        url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+               f"daily-treasury-rates.csv/{y}/all?type={typ}&field_tdr_date_value={y}&page&_format=csv")
+        df = pd.read_csv(io.StringIO(get(url).text))
+        if df.empty:
+            continue
+        df.columns = [c.strip().upper() for c in df.columns]
+        df["DATE"] = pd.to_datetime(df["DATE"], format="%m/%d/%Y")
+        row = df.sort_values("DATE").iloc[-1]
+        pts = sorted((TSY_MAT[c], float(row[c])) for c in df.columns if c in TSY_MAT and pd.notna(row[c]))
+        return {"date": row["DATE"].strftime("%Y-%m-%d"), "m": [p[0] for p in pts], "y": [p[1] for p in pts]}
+    return None
+
+
+def fwd(c: dict, t: float, m: float) -> float:
+    """Forward m-year yield starting in t years, treating par yields as zero rates (small error at these levels)."""
+    Y = lambda x: float(np.interp(x, c["m"], c["y"]))  # noqa: E731
+    return ((t + m) * Y(t + m) - t * Y(t)) / m
+
+
+def fomc_sep() -> dict | None:
+    """Latest FOMC Summary of Economic Projections: fed funds median, central tendency and range by year."""
+    page = get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm").text
+    ds = sorted(set(re.findall(r"fomcprojtabl(\d{8})\.htm", page)))
+    if not ds:
+        return None
+    d = ds[-1]
+    url = f"https://www.federalreserve.gov/monetarypolicy/fomcprojtabl{d}.htm"
+    resp = get(url)
+    resp.encoding = "utf-8"
+    t = resp.text
+    tab = t[t.find("<table"): t.find("</table>")]
+    rows = [[html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", rw, re.S)]
+            for rw in re.findall(r"<tr[^>]*>(.*?)</tr>", tab, re.S)]
+    years = next(rw for rw in rows if rw and rw[0][:2] == "20")
+    k = years.index(years[0], 1) if years.count(years[0]) > 1 else len(years)  # median, central tendency, range blocks
+    years = years[:k]
+    ff = next(rw for rw in rows if rw and rw[0].startswith("Federal funds rate"))
+
+    def rng(x):
+        p = [float(v) for v in re.split(r"[\u2013\u2014-]", x) if v.strip()]
+        return [p[0], p[-1]] if p else None
+
+    out = []
+    for i, yr in enumerate(years):
+        med = ff[1 + i]
+        if not med:
+            continue
+        out.append({"year": yr, "med": float(med), "ct": rng(ff[1 + k + i]), "range": rng(ff[1 + 2 * k + i])})
+    return {"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "url": url, "ffr": out}
+
+
+BANKS = (r"(Goldman|UBS|J\.?\s?P\.?\s?Morgan|JPMorgan|Morgan Stanley|BofA|Bank of America|Citi(?:group)?|HSBC|Deutsche|"
+         r"Commerzbank|Soci[e\u00e9]t[e\u00e9] G[e\u00e9]n[e\u00e9]rale|SocGen|Macquarie|Standard Chartered|ANZ|Wells Fargo|CIBC|BNP|"
+         r"Barclays|ING|Julius Baer|Saxo|Reuters poll|World Gold Council|WGC|LBMA|Heraeus|Metals Focus)")
+
+
+def news_feed() -> list[dict]:
+    """Recent headlines about gold price forecasts (Google News search feed), tagged with bank and dollar figures."""
+    x = get("https://news.google.com/rss/search?q=gold+price+(forecast+OR+target)+when:21d&hl=en-US&gl=US&ceid=US:en",
+            timeout=30, tries=2).text
+    items = []
+    for it in re.findall(r"<item>(.*?)</item>", x, re.S):
+        g = lambda tag: (re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", it, re.S) or [None, ""])[1]  # noqa: E731
+        src = html.unescape(g("source")).strip()
+        title = html.unescape(g("title")).strip()
+        if src and title.endswith(" - " + src):
+            title = title[: -len(src) - 3]
+        try:
+            day = pd.to_datetime(g("pubDate")).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+        if not re.search(r"\bgold\b", title, re.I):
+            continue
+        bank = re.search(rf"\b{BANKS}\b", title)
+        usd_ = [int(a.replace(",", "")) for a in re.findall(r"\$\s?(\d{1,2},?\d{3})(?!\d)", title)]
+        usd_ = [a for a in usd_ if 1500 <= a <= 20000]
+        horizon = re.search(r"\b20(2[6-9]|3\d)\b|year-end|end of|next year|\bby\b|target|forecast", title, re.I)
+        if not (usd_ and (bank or horizon)):
+            continue
+        items.append({"title": title, "src": src, "url": html.unescape(g("link")).strip(), "date": day,
+                      "bank": bank.group(1) if bank else None, "usd": usd_[:3]})
+    items.sort(key=lambda z: z["date"], reverse=True)
+    seen, out = set(), []
+    for z in items:
+        key = z["title"].lower()[:60]
+        if key not in seen:
+            seen.add(key)
+            out.append(z)
+    return out[:20]
+
+
 def s_of(df: pd.DataFrame, col: str = "v") -> pd.Series:
     return df[col].dropna() if not df.empty else pd.Series(dtype=float)
 
@@ -340,21 +483,26 @@ def episodes(month_labels: list[str], gap: int = 24) -> list[str]:
 # --------------------------------------------------------------------------- build
 
 
-def build(offline: bool) -> dict:
-    gold = s_of(cached("gold_gc", yahoo("GC=F"), offline))
-    silver = s_of(cached("silver_si", yahoo("SI=F"), offline))
-    plat = s_of(cached("platinum_pl", yahoo("PL=F"), offline))
-    eurusd = s_of(cached("eurusd", yahoo("EURUSD=X"), offline))
-    spx = s_of(cached("spx", yahoo("^GSPC"), offline))
+def build(offline: bool, record: bool = False) -> dict:
+    prev = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    # Yahoo series are refetched whole on every run (one call each): an earlier date shift left
+    # misdated rows in the cache, and a full refetch also picks up Yahoo's own revisions.
+    gold = s_of(cached("gold_gc", yahoo("GC=F"), offline, full=True))
+    silver = s_of(cached("silver_si", yahoo("SI=F"), offline, full=True))
+    plat = s_of(cached("platinum_pl", yahoo("PL=F"), offline, full=True))
+    eurusd = s_of(cached("eurusd", yahoo("EURUSD=X"), offline, full=True))
+    spx = s_of(cached("spx", yahoo("^GSPC"), offline, full=True))
     real10 = s_of(cached("ust_real10", treasury("real", "10 YR", 2003), offline))
     nom10 = s_of(cached("ust_nom10", treasury("nominal", "10 YR", 2003), offline))
     be10 = (nom10 - real10).dropna()  # 10-year breakeven, as FRED's T10YIE defines it
     y2 = s_of(cached("ust_nom2", treasury("nominal", "2 YR", 2000), offline))
     ff = s_of(cached("nyfed_effr", nyfed_effr, offline))
     dollar = s_of(cached("fed_broad_dollar", fed_broad_dollar, offline))
-    vix = s_of(cached("vix", yahoo("^VIX"), offline))
+    vix = s_of(cached("vix", yahoo("^VIX"), offline, full=True))
     epu = s_of(cached("epu_daily", epu_daily, offline, full=True))
     cpi = s_of(cached("bls_cpi", bls_cpi, offline))
+    gvz = s_of(cached("gvz", yahoo("^GVZ"), offline, full=True))
+    bill = s_of(cached("ust_3m", treasury("nominal", "3 MO", 2008), offline))
     gpr = s_of(cached("gpr_daily", gpr_daily, offline, full=True))
     cot = cached("cftc_gold", cftc, offline)
     wb = cached("worldbank_monthly", worldbank, offline, full=True)
@@ -733,15 +881,178 @@ def build(offline: bool) -> dict:
                f" the mean was {rich['mean']:+.1f}% a year.")
     summary.append(s4)
     out["summary"] = summary
+
+    # ---------------------------------------------------------------- projections from sources
+    out["projections"] = projections(offline, prev, gold, gvz, real10, be10, y2, vix, last_d)
+    proj_d = out["projections"].get("drivers", {})
+    for d in drivers:
+        if d["id"] in proj_d:
+            d["proj"] = proj_d[d["id"]]
+
+    # ---------------------------------------------------------------- forecasters' targets + headline feed
+    out["targets"] = targets_block()
+    if offline:
+        out["news"] = prev.get("news", [])
+    else:
+        try:
+            out["news"] = news_feed()
+            STATUS["news"] = {"ok": True, "last": TODAY.strftime("%Y-%m-%d")}
+        except Exception as e:
+            out["news"] = prev.get("news", [])
+            STATUS["news"] = {"ok": False, "note": str(e)[:160]}
+
+    # ---------------------------------------------------------------- the board's own forecasts, logged and scored
+    try:
+        out["forecast"] = forecast.build(gold, gvz, bill, FORECAST_LOG, record and not offline)
+        STATUS["forecast"] = {"ok": True, "last": out["forecast"]["today"]["o"]}
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        out["forecast"] = prev.get("forecast")
+        STATUS["forecast"] = {"ok": False, "note": str(e)[:160]}
+
     out["status"] = STATUS
     return out
+
+
+def projections(offline, prev, gold, gvz, real10, be10, y2, vix, last_d) -> dict:
+    """Projections published by markets and forecasters, with their intervals. Nothing here is the board's own."""
+    if offline:
+        return prev.get("projections", {})
+    P: dict = {"drivers": {}}
+    Z90 = 1.645
+
+    def note(key, ok, msg=""):
+        STATUS[key] = {"ok": ok, "last": TODAY.strftime("%Y-%m-%d")} if ok else {"ok": False, "note": msg[:160]}
+
+    # gold: futures curve as the centre, Cboe gold implied volatility (GVZ) for the 90% band
+    try:
+        curve = gc_curve()
+        sig = float(gvz.iloc[-1]) / 100
+        S0 = float(gold.iloc[-1])
+        pts = [{"t": last_d.strftime("%Y-%m-%d"), "usd": round(S0, 1)}] + curve
+        lo, hi = [], []
+        for p in pts:
+            tau = max((pd.Timestamp(p["t"]) - last_d).days, 0) / 365.25
+            lo.append(round(p["usd"] * math.exp(-sig ** 2 * tau / 2 - Z90 * sig * math.sqrt(tau)), 1))
+            hi.append(round(p["usd"] * math.exp(-sig ** 2 * tau / 2 + Z90 * sig * math.sqrt(tau)), 1))
+        if len(curve) < 3:
+            raise RuntimeError(f"only {len(curve)} futures contracts")
+        P["price"] = {"t": [p["t"] for p in pts], "usd": [p["usd"] for p in pts], "lo": lo, "hi": hi,
+                      "gvz": round(100 * sig, 1), "gvz_date": gvz.index[-1].strftime("%Y-%m-%d"),
+                      "contracts": [p["sym"] for p in curve]}
+        note("proj_gold", True)
+    except Exception as e:
+        P["price"] = prev.get("projections", {}).get("price")
+        note("proj_gold", False, str(e))
+
+    # rates: forwards from the Treasury par curves, 90% band from Treasury option-implied volatility (MOVE)
+    try:
+        nomc, realc = treasury_curve_latest("nominal"), treasury_curve_latest("real")
+        move = yahoo_last("^MOVE")
+        mv = move[0] / 100 if move else None  # MOVE is in basis points a year; /100 gives percentage points
+        base = pd.Timestamp(nomc["date"])
+        ts = np.arange(0, 3.0001, 1 / 12)
+        v = [fwd(nomc, t, 2) for t in ts]
+        y2p = {"t": [(base + pd.Timedelta(days=round(t * 365.25))).strftime("%Y-%m-%d") for t in ts], "v": [r(x, 2) for x in v],
+               "what": "market-implied 2-year yield (forward rates from the Treasury curve)",
+               "src": f"US Treasury par yield curve, {base:%d %b %Y}"}
+        if mv:
+            y2p["lo"] = [r(x - Z90 * mv * math.sqrt(t), 2) for x, t in zip(v, ts)]
+            y2p["hi"] = [r(x + Z90 * mv * math.sqrt(t), 2) for x, t in zip(v, ts)]
+            y2p["band"] = f"90% band from the MOVE index ({move[0]:.0f} bp a year, {move[1]}), widening with the square root of time"
+        try:
+            sep = fomc_sep()
+            if sep:
+                y2p["marks"] = [{"t": f"{x['year']}-12-31", "v": x["med"], "lo": x["range"][0], "hi": x["range"][1],
+                                 "ct": x["ct"], "label": f"FOMC fed funds, end-{x['year']}"}
+                                for x in sep["ffr"] if x["year"][:2] == "20" and x["range"]]
+                y2p["marks_src"] = {"what": "FOMC projections of the fed funds rate: median and range of participants",
+                                    "date": sep["date"], "url": sep["url"],
+                                    "longer_run": next((x for x in sep["ffr"] if not x["year"][:2] == "20"), None)}
+                note("fomc_sep", True)
+        except Exception as e:
+            note("fomc_sep", False, str(e))
+        P["drivers"]["y2"] = y2p
+        h5 = (base + pd.DateOffset(years=5)).strftime("%Y-%m-%d")
+        Y = lambda c, x: float(np.interp(x, c["m"], c["y"]))  # noqa: E731
+        f_real = fwd(realc, 5, 10)
+        rp = {"t": [realc["date"], h5], "v": [r(Y(realc, 10), 2), r(f_real, 2)],
+              "what": "market-implied 10-year real yield in five years (forward from the TIPS curve)",
+              "src": f"US Treasury real yield curve, {pd.Timestamp(realc['date']):%d %b %Y}"}
+        if mv:
+            rp["lo"] = [rp["v"][0], r(f_real - Z90 * mv * math.sqrt(5), 2)]
+            rp["hi"] = [rp["v"][0], r(f_real + Z90 * mv * math.sqrt(5), 2)]
+            rp["band"] = "90% band from the MOVE index (nominal Treasury options), widening with the square root of time"
+        P["drivers"]["real10"] = rp
+        be_f = fwd(nomc, 5, 10) - f_real
+        P["drivers"]["be10"] = {"t": [realc["date"], h5], "v": [r(Y(nomc, 10) - Y(realc, 10), 2), r(be_f, 2)],
+                                "what": "market-implied 10-year breakeven in five years (nominal minus real forward)",
+                                "src": "US Treasury nominal and real yield curves",
+                                "band": "No option-implied volatility is published for breakevens, so there is no band."}
+        note("proj_rates", True)
+    except Exception as e:
+        for k in ("y2", "real10", "be10"):
+            old = prev.get("projections", {}).get("drivers", {}).get(k)
+            if old:
+                P["drivers"][k] = old
+        note("proj_rates", False, str(e))
+
+    # VIX: forward implied volatility from the Cboe term structure, 90% band from VVIX
+    try:
+        q = {k: yahoo_last(sym) for k, sym in (("vix", "^VIX"), ("m3", "^VIX3M"), ("m6", "^VIX6M"), ("y1", "^VIX1Y"), ("vvix", "^VVIX"))}
+        if any(v is None for v in q.values()):
+            raise RuntimeError("missing " + ", ".join(k for k, v in q.items() if v is None))
+        T = [30, 93, 182, 365]
+        sv = [q[k][0] / 100 for k in ("vix", "m3", "m6", "y1")]
+        days, vals = [0], [q["vix"][0]]
+        for (t1, s1), (t2, s2) in zip(zip(T, sv), zip(T[1:], sv[1:])):
+            fv = max(s2 ** 2 * t2 - s1 ** 2 * t1, 0) / (t2 - t1)
+            days.append((t1 + t2) / 2 - 15)
+            vals.append(100 * math.sqrt(fv))
+        vv = q["vvix"][0] / 100
+        b0 = pd.Timestamp(q["vix"][1])
+        P["drivers"]["vix"] = {
+            "t": [(b0 + pd.Timedelta(days=round(x))).strftime("%Y-%m-%d") for x in days], "v": [r(x, 1) for x in vals],
+            "lo": [r(x * math.exp(-Z90 * vv * math.sqrt(dd / 365)), 1) if dd <= 60 else None for x, dd in zip(vals, days)],
+            "hi": [r(x * math.exp(Z90 * vv * math.sqrt(dd / 365)), 1) if dd <= 60 else None for x, dd in zip(vals, days)],
+            "what": "market-implied VIX (forward volatility from the Cboe 3-month, 6-month and 1-year indices)",
+            "src": f"Cboe VIX term structure via Yahoo, {b0:%d %b %Y}",
+            "band": f"90% band from VVIX ({q['vvix'][0]:.0f}), the implied volatility of the VIX; it covers the next 30 days, so the band stops at the first point"}
+        note("proj_vix", True)
+    except Exception as e:
+        old = prev.get("projections", {}).get("drivers", {}).get("vix")
+        if old:
+            P["drivers"]["vix"] = old
+        note("proj_vix", False, str(e))
+    return P
+
+
+def targets_block() -> dict:
+    """Forecasters' gold targets, checked by hand (data/static/targets.json), grouped for the price chart."""
+    tg = json.loads((STATIC / "targets.json").read_text(encoding="utf-8"))
+    cutoff = TODAY - pd.DateOffset(months=6)
+    keep = [x for x in tg["targets"] if pd.Timestamp(x["published"]) >= cutoff and pd.Timestamp(x["date"]) >= TODAY]
+    groups = []
+    for kind in ("end", "avg"):
+        for day in sorted({x["date"] for x in keep if x["type"] == kind}):
+            g = [x for x in keep if x["type"] == kind and x["date"] == day]
+            v = sorted(x["usd"] for x in g)
+            label = (f"{day[:4]} average" if kind == "avg" else f"end-{day[:4]}" if day.endswith("12-31")
+                     else f"mid-{day[:4]}" if day.endswith("06-30") else g[0]["horizon"])
+            groups.append({"type": kind, "t": day, "horizon": label,
+                           "med": float(np.median(v)), "lo": v[0], "hi": v[-1], "n": len(v),
+                           "banks": [f"{x['bank']} {usd(x['usd'])}" for x in sorted(g, key=lambda z: z["usd"])]})
+    return {"checked": tg["checked"], "rule": tg["rule"], "groups": groups,
+            "list": sorted(keep, key=lambda x: (x["date"], x["type"], x["usd"]))}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--record", action="store_true", help="append today's forecasts to data/forecasts.json")
     args = ap.parse_args()
-    board = build(args.offline)
+    board = build(args.offline, args.record)
     OUT.write_text(json.dumps(board, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     bad = {k: v for k, v in STATUS.items() if v.get("ok") is False}
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1024:.0f} KB); failed sources: {list(bad) or 'none'}")

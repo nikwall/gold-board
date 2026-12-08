@@ -12,7 +12,21 @@ const mfix = (t) => t.replace(/(^|[\s(])-(?=\d)/g, `$1${MINUS}`);
 const money = (v, cur = "usd", d = 0) => (v < 0 ? MINUS : "") + (cur === "usd" ? "$" : "€") + nf(d).format(Math.abs(v));
 
 let B, R;
-const state = { cur: localStorage.getItem("gb-cur") === "eur" ? "eur" : "usd", range: "1Y", real: true, group: "all" };
+const state = { cur: localStorage.getItem("gb-cur") === "eur" ? "eur" : "usd", range: "1Y", real: true, group: "all", fh: "1w" };
+const day = (s) => fmtDay(parseT(s));
+const sent = (x) => (x ? (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`) : "");
+const fxNow = () => (state.cur === "usd" ? 1 : B.price.eur.last / B.price.usd.last);
+const dsign = (v, d = 2) => `${sign(+v.toFixed(d))}${nf(d).format(Math.abs(v))}`;
+const GREY = (x) => `<span style="color:#767676">${x}</span>`;
+/* legend swatches: the same marks the charts draw */
+const LG = {
+  line: '<svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke="#9a7520" stroke-width="2" stroke-linecap="round"/></svg>',
+  dots: '<svg width="18" height="8" aria-hidden="true"><line x1="2" y1="4" x2="17" y2="4" stroke="#9a7520" stroke-width="2" stroke-dasharray="0.1 4.5" stroke-linecap="round"/></svg>',
+  band: '<svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" fill="rgba(154,117,32,0.16)"/></svg>',
+  mark: '<svg width="10" height="14" aria-hidden="true"><line x1="5" y1="1" x2="5" y2="13" stroke="#767676" stroke-width="1.5" stroke-linecap="round"/><circle cx="5" cy="7" r="3.5" fill="#767676" stroke="#fff" stroke-width="1"/></svg>',
+  grey: '<svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke="#767676" stroke-width="1.5" stroke-dasharray="5 3"/></svg>',
+};
+const legend = (items) => `<div class="legend">${items.map(([k, t]) => `<span>${LG[k]}${t}</span>`).join("")}</div>`;
 const SIG = { 1: ["t", "Tailwind"], 0: ["n", "Neutral"], "-1": ["h", "Headwind"] };
 const sigHTML = (s) => `<span class="sig"><i class="mk ${SIG[s][0]}"></i>${SIG[s][1]}</span>`;
 const paperById = () => Object.fromEntries(R.map((p) => [p.id, p]));
@@ -21,6 +35,7 @@ const shortRef = (p) => {
   const names = p.authors.split(/, | and /).map(surname);
   return `${names.length > 2 ? `${names[0]} et al.` : names.join(" & ")} (${p.year})`;
 };
+const refLink = (id) => { const p = R.find((x) => x.id === id); return p ? `<a href="#research/p-${id}">${esc(shortRef(p))}</a>` : ""; };
 let drawResearch = () => {};
 
 async function init() {
@@ -34,7 +49,7 @@ async function init() {
     $("#app").innerHTML = '<p class="err wrap">The data could not be loaded. Please try again in a minute.</p>';
     return;
   }
-  stamp(); renderNow(); renderDrivers(); renderValue(); renderResearch(); renderAbout();
+  stamp(); renderNow(); renderDrivers(); renderValue(); renderForecasts(); renderResearch(); renderAbout();
   route(); window.addEventListener("hashchange", route);
   live(); setInterval(() => { if (!document.hidden) live(); }, 60000);
 }
@@ -46,7 +61,7 @@ function stamp() {
 
 function route() {
   const id = (location.hash || "#now").slice(1).split("/")[0];
-  const view = ["now", "drivers", "value", "research", "about"].includes(id) ? id : "now";
+  const view = ["now", "drivers", "value", "forecasts", "research", "about"].includes(id) ? id : "now";
   $$("section.view").forEach((s) => s.classList.toggle("on", s.id === `v-${view}`));
   $$("nav.tabs a").forEach((a) => { if (a.getAttribute("href") === `#${view}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   const anchor = location.hash.split("/")[1];
@@ -65,6 +80,7 @@ function renderNow() {
     <div class="price" id="price"></div>
     <div class="chgs" id="chgs"></div>
     <div class="small" id="rec" style="margin-top:8px"></div>
+    <div class="small" id="fcline" style="margin-top:4px"></div>
     <div class="live" id="live" hidden></div>
   </div>
   <div class="block">
@@ -75,12 +91,14 @@ function renderNow() {
     <div class="chart-head"><h2>Drivers</h2><a class="small" href="#drivers">Rules and detail</a></div>
     ${driverGroup("Next weeks to months", B.balance.near, "near")}
     ${driverGroup("Next years", B.balance.long, "long")}
-    <p class="note" style="margin-top:14px">Lines show the last 12 months; central banks the last five quarters and valuation the last ten years, each against its average (dashed). Each driver is marked by one fixed rule. The count is not a forecast and not a recommendation.</p>
+    <p class="note" style="margin-top:14px">Lines show the last 12 months; central banks the last five quarters and valuation the last ten years, each against its average (dashed). Dotted: the path markets price for the next six months, where they publish one; bands and sources are in the driver detail. Each driver is marked by one fixed rule. The count is not a forecast and not a recommendation.</p>
   </div>
   <div class="block">
     <div class="chart-head"><h2>Price</h2>
       <span class="seg" id="rng">${["1M", "6M", "1Y", "5Y", "10Y", "All"].map((r) => `<button data-r="${r}">${r}</button>`).join("")}</span></div>
     <div class="chart" id="c-price"></div>
+    ${legend([["line", "Price"], ["dots", "Futures prices"], ["band", "90% band"], ["mark", "Bank targets"]])}
+    <p class="note" id="n-proj"></p>
     <p class="note">${esc(B.price.source)}. Weekly closes before the last three years.</p>
   </div>`;
   $("#cur").addEventListener("click", (e) => { const c = e.target.dataset.c; if (c) { state.cur = c; localStorage.setItem("gb-cur", c); hero(); priceChart(); live(); } });
@@ -88,9 +106,17 @@ function renderNow() {
   const refs = { cb: B.central_banks.avg5y_quarter, value: 1 };
   B.drivers.forEach((d) => {
     const host = $(`.ts[data-id="${d.id}"]`);
-    if (host && d.spark) tileSpark(host, d.spark, { ref: refs[d.id], bars: d.id === "cb" });
+    if (host && d.spark) tileSpark(host, d.spark, { ref: refs[d.id], bars: d.id === "cb", proj: tileProj(d), histDays: 365 });
   });
   hero(); priceChart();
+}
+
+/* the first six months of a driver's market-implied path, for the tile; no band at this size */
+function tileProj(d) {
+  if (!d.proj) return null;
+  const t0 = parseT(d.proj.t[0]);
+  const pts = d.proj.t.map((x, i) => [(parseT(x) - t0) / 864e5, d.proj.v[i]]).filter(([dd]) => dd <= 190);
+  return pts.length < 2 ? null : { days: pts.map((p) => p[0]), v: pts.map((p) => p[1]), lo: [], hi: [] };
 }
 
 function driverGroup(title, b, key) {
@@ -119,6 +145,11 @@ function hero() {
   $("#rec").textContent = p.dd > -1
     ? `Record close, ${fmtDay(parseT(p.date))}.`
     : `${pct(p.dd, 0)} from the record ${money(p.ath, state.cur)} (${fmtDay(parseT(p.ath_date))}). Close of ${fmtDay(parseT(p.date))}.`;
+  const F = B.forecast;
+  if (F) {
+    const x = F.today.by_h["1m"], q = x.q.board.map((v) => v * fxNow());
+    $("#fcline").innerHTML = `The board's forecast for ${day(x.T)}: ${money(q[2], state.cur)}, nine in ten between ${money(q[0], state.cur)} and ${money(q[4], state.cur)}. <a href="#forecasts">Forecasts and track record</a>`;
+  }
 }
 
 function priceChart() {
@@ -127,10 +158,32 @@ function priceChart() {
   const last = t[t.length - 1];
   const back = { "1M": 31, "6M": 183, "1Y": 366, "5Y": 1827, "10Y": 3653, All: 1e6 }[state.range] * 864e5;
   const i0 = t.findIndex((x) => x >= last - back);
+  // sourced projections: futures curve with an implied-volatility band, and bank targets for the end of a period
+  const fx = fxNow(), PP = B.projections?.price, TG = B.targets;
+  // a little more ahead than behind on short ranges, so that the nearest contract and target dates show
+  const until = last + ({ "1M": 92, "6M": 214, "1Y": 396 }[state.range] ?? 1e5) * 864e5;
+  let proj = null, marks = [];
+  if (PP) {
+    const k = PP.t.map((x, i) => (parseT(x) <= until ? i : -1)).filter((i) => i >= 0);
+    if (k.length >= 2) proj = {
+      t: k.map((i) => parseT(PP.t[i])), y: k.map((i) => PP.usd[i] * fx), label: "futures price",
+      bands: [{ lo: k.map((i) => PP.lo[i] * fx), hi: k.map((i) => PP.hi[i] * fx), op: 0.12 }],
+    };
+  }
+  if (TG) marks = TG.groups.filter((g) => g.type === "end" && parseT(g.t) <= until).map((g) => ({
+    t: parseT(g.t), y: g.med * fx, lo: g.lo * fx, hi: g.hi * fx, tip: targetTip(g, fx),
+  }));
   lineChart($("#c-price"), {
-    t: t.slice(i0), y: y.slice(i0), area: true, height: 240,
-    fmt: (v) => money(v, state.cur), label: `Gold price in ${state.cur.toUpperCase()}, ${state.range}`,
+    t: t.slice(i0), y: y.slice(i0), area: true, height: 240, proj, marks,
+    fmt: (v) => money(v, state.cur), label: `Gold price in ${state.cur.toUpperCase()}, ${state.range}, with futures prices and bank targets`,
   });
+  if (PP) $("#n-proj").innerHTML = `Dotted: prices of COMEX gold futures for later delivery, to ${fmtMonth(parseT(PP.t.at(-1)))}. They exceed today's price by the cost of carry, mostly the interest rate, so they are the market's price for gold delivered later, not its forecast (${refLink("fama1987")}). Shaded: 90% band from gold's implied volatility (Cboe GVZ, ${nf(1).format(PP.gvz)}% on ${day(PP.gvz_date)}), widening with the square root of time. Grey dots: bank targets for the end of a period, median and range across banks; year averages and sources are on the <a href="#forecasts/fc-banks">Forecasts</a> tab.${state.cur === "eur" ? " In euros at today's exchange rate." : ""}`;
+}
+
+function targetTip(g, fx = 1, cur = state.cur) {
+  const list = (B.targets.list || []).filter((x) => x.type === g.type && x.date === g.t);
+  const head = `${esc(g.horizon)} · ${g.n} ${g.n > 1 ? "banks" : "bank"}<br><b>${money(g.med * fx, cur)}</b>${g.n > 1 ? ` median ${GREY(`(${money(g.lo * fx, cur)} to ${money(g.hi * fx, cur)})`)}` : ""}`;
+  return `${head}<br>${list.map((x) => GREY(`${esc(x.bank)} ${money(x.usd * fx, cur)}`)).join("<br>")}`;
 }
 
 async function live() {
@@ -173,6 +226,7 @@ function renderDrivers() {
       <details class="more" data-id="${d.id}"><summary>Rule, history and sources</summary>
         <p class="rule" style="margin-top:8px">${esc(d.rule)}</p>
         ${d.hist ? `<div class="chart" id="h-${d.id}"></div>` : ""}
+        ${projNote(d)}
         ${d.id === "cb" ? `<p class="small"><a href="#drivers/cbank">Central bank detail below</a></p>` : ""}
         ${d.id === "value" ? `<p class="small"><a href="#value">Valuation detail on the Value tab</a></p>` : ""}
         <div class="refs">Source: ${esc(d.source)}. Data to ${esc(d.date)}.<br>Research: ${d.refs.filter((r) => P[r]).map((r) => `<a href="#research/p-${r}">${esc(shortRef(P[r]))}</a>`).join("")}</div>
@@ -205,7 +259,17 @@ function renderDrivers() {
   B.drivers.forEach((d) => { const sv = $(`svg.spark[data-id="${d.id}"]`); if (sv) sparkline(sv, d.spark); });
   $$("details.more", v).forEach((det) => det.addEventListener("toggle", () => {
     const d = B.drivers.find((x) => x.id === det.dataset.id);
-    if (det.open && d.hist) lineChart($(`#h-${d.id}`), { t: d.hist.t.map(parseT), y: d.hist.v, height: 170, fmt: unitFmt(d), zero: d.unit === "% OI", label: `${d.name}, five years` });
+    if (!det.open || !d.hist) return;
+    const o = { t: d.hist.t.map(parseT), y: d.hist.v, height: d.proj ? 200 : 170, fmt: unitFmt(d), zero: d.unit === "% OI", label: `${d.name}, five years` };
+    if (d.proj) {
+      o.proj = { t: d.proj.t.map(parseT), y: d.proj.v, label: "market-implied", bands: d.proj.lo ? [{ lo: d.proj.lo, hi: d.proj.hi, op: 0.12 }] : [] };
+      o.marks = (d.proj.marks || []).map((m) => ({
+        t: parseT(m.t), y: m.v, lo: m.lo, hi: m.hi,
+        tip: `${esc(m.label)}<br><b>${num(m.v, 2)}%</b> median<br>${GREY(`central tendency ${num(m.ct[0], 1)}% to ${num(m.ct[1], 1)}%`)}<br>${GREY(`range ${num(m.lo, 1)}% to ${num(m.hi, 1)}%`)}`,
+      }));
+      o.label += ", with the market-implied path";
+    }
+    lineChart($(`#h-${d.id}`), o);
   }));
   const S = B.sensitivity.real;
   lineChart($("#c-beta"), { t: S.t.map(parseT), y: S.b, band: { lo: S.lo, hi: S.hi }, zero: true, height: 220, fmt: (x) => `${pct(x)}`, label: "Rolling sensitivity of gold to real yields" });
@@ -222,6 +286,20 @@ function renderDrivers() {
     label: "Central bank net gold purchases by quarter",
   });
   lineChart($("#c-pos"), { t: B.positioning.t.map(parseT), y: B.positioning.v, zero: true, height: 200, fmt: (x) => `${num(x, 0)}%`, label: "Managed money net long, share of open interest" });
+}
+
+function projNote(d) {
+  const p = d.proj;
+  if (!p) return d.hist ? `<p class="small">No market or forecaster publishes a projection for this driver.</p>` : "";
+  const items = [["line", "History"], ["dots", "Market-implied"]];
+  if (p.lo) items.push(["band", "90% band"]);
+  if (p.marks) items.push(["mark", "FOMC fed funds projections"]);
+  let t = `Dotted: ${esc(p.what)}; ${esc(p.src)}. ${esc(sent(p.band))}`;
+  if (p.marks) {
+    const M = p.marks_src, LR = M.longer_run;
+    t += ` Grey dots: ${esc(M.what)}, released ${day(M.date)} (<a href="${esc(M.url)}" rel="noopener" target="_blank">Federal Reserve</a>), for the end of each year${LR ? `; longer run ${num(LR.med, 1)}%` : ""}. The 2-year yield tracks the expected average policy rate over the next two years.`;
+  }
+  return `${legend(items)}<p class="small">${t}</p>`;
 }
 
 /* ------------------------------------------------------------------ value */
@@ -298,6 +376,162 @@ function renderValue() {
   lineChart($("#c-gp"), { t: B.ratios.platinum.t.map(parseT), y: B.ratios.platinum.v, height: 180, fmt: (x) => nf(2).format(x), label: "Gold to platinum price ratio" });
 }
 
+/* ------------------------------------------------------------------ forecasts */
+const HZ = ["1w", "1m", "1y"];
+const HL = { "1w": "1 week", "1m": "1 month", "1y": "1 year" };
+const FCN = [["board", "The board"], ["market", "Market-implied"], ["rw", "Random walk"]];
+const share = (x) => `${nf(0).format(100 * x)}%`;
+
+function renderForecasts() {
+  const v = $("#v-forecasts"), F = B.forecast, T = B.targets;
+  const P = paperById();
+  const ref = (id) => (P[id] ? `<a href="#research/p-${id}">${esc(shortRef(P[id]))}</a>` : "");
+  const out = [`
+  <div class="block">
+    <div class="kicker">Forecasts</div>
+    <p class="lead">Every trading day the board forecasts the gold price one week, one month and one year ahead, as a range of outcomes with probabilities rather than a single number. Each forecast is logged before its outcome exists and scored once it does, so the record shows what the board knows and what it does not.</p>
+    <p class="note">A statistical exercise to learn from, not investment advice.</p>
+  </div>`];
+
+  if (F) {
+    const TD = F.today, I = TD.inputs;
+    const stats = HZ.map((h) => {
+      const x = TD.by_h[h], b = x.q.board;
+      return `<div class="stat"><div class="k">${x.label}, to ${day(x.T)}</div><div class="v">${money(b[2])}</div>
+        <div class="s">half the time ${money(b[1])} to ${money(b[3])}<br>nine in ten ${money(b[0])} to ${money(b[4])}</div></div>`;
+    }).join("");
+    const rows = FCN.map(([m, l]) => `<tr><td>${l}</td>${HZ.map((h) => {
+      const q = TD.by_h[h].q[m];
+      return `<td>${money(q[2])}<br><span class="small nw">${money(q[0])}–${nf(0).format(q[4])}</span></td>`;
+    }).join("")}</tr>`).join("");
+    out.push(`
+  <div class="block" id="fc-today">
+    <div class="chart-head"><h2>Today's forecast</h2><span class="small">from the close of ${day(TD.o)}, ${money(TD.S)}</span></div>
+    <div class="stats">${stats}</div>
+    <div class="chart" id="c-fan"></div>
+    ${legend([["line", "Price"], ["dots", "Median forecast"], ["band", "50% and 90% ranges"], ["mark", "Bank targets"]])}
+    <p class="note">Half of the board's probability lies below the median, half above. The price should land inside the darker range half the time and inside the lighter range nine times in ten. Grey dots: bank targets for the end of a period, for comparison.</p>
+    <table class="src fc"><tr><th>Median, 90% range</th><th>1 week</th><th>1 month</th><th>1 year</th></tr>${rows}</table>
+    <p class="note">Inputs today: gold implied volatility (GVZ) ${nf(1).format(I.gvz)}%, recent realised volatility ${nf(1).format(I.ewma)}% (one year: ${nf(1).format(I.rv)}%), 3-month Treasury bill ${nf(2).format(I.bill)}%, 12-month trend ${I.trend > 0 ? "above" : "below"} the bill rate. The three forecasters are explained <a href="#forecasts/fc-how">below</a>.</p>
+  </div>`);
+  }
+
+  if (T) {
+    const S = B.price.usd.last;
+    const groups = T.groups.slice().sort((a, b) => a.t.localeCompare(b.t) || a.type.localeCompare(b.type));
+    const rows = groups.map((g) => `<tr><td>${esc(g.horizon)}</td><td>${money(g.med)}<br><span class="small">${pct(100 * (g.med / S - 1), 0)} from today</span></td><td>${g.n > 1 ? `${money(g.lo)} to ${money(g.hi)}` : "one bank"}</td><td>${g.n}</td></tr>`).join("");
+    const all = T.list.map((x) => `<tr><td>${esc(x.bank)}</td><td>${esc(x.horizon)}</td><td>${money(x.usd)}${x.prev ? `<br><span class="small">before ${money(x.prev)}</span>` : ""}</td><td>${day(x.published)}<br><a class="small" href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.via)}</a></td></tr>`).join("");
+    const news = (B.news || []).map((n) => `<li><a href="${esc(n.url)}" rel="noopener" target="_blank">${esc(n.title)}</a><span class="small">${esc(n.src)} · ${day(n.date)}</span></li>`).join("");
+    out.push(`
+  <div class="block" id="fc-banks">
+    <div class="chart-head"><h2>What banks expect</h2><span class="small">checked ${day(T.checked)}</span></div>
+    <p>Published gold price targets of the large banks, by the date they refer to. Median and range across banks; "average" targets refer to the mean price over the year.</p>
+    <table class="src"><tr><th>For</th><th>Median</th><th>Range</th><th>Banks</th></tr>${rows}</table>
+    <p class="note">Bank targets are single numbers without stated odds, so the log rule cannot score them; the board shows them next to its own ranges for comparison. ${esc(T.rule)}</p>
+    <details class="more"><summary>All ${T.list.length} targets with sources</summary>
+      <table class="src"><tr><th>Bank</th><th>For</th><th>Target</th><th>Published</th></tr>${all}</table>
+    </details>
+    ${news ? `<details class="more"><summary>Headlines on gold forecasts, last three weeks</summary>
+      <ul class="news">${news}</ul>
+      <p class="note">Collected automatically from Google News at every update: headlines that name a dollar figure for gold. Not checked; a figure enters the table above only after a check against the source.</p>
+    </details>` : ""}
+  </div>`);
+  }
+
+  if (F) {
+    const L = F.live, BT = F.backtest;
+    // live track record
+    let live;
+    if (!L.n_made) {
+      live = `<p>The log opens with the first scheduled update after ${day(F.model.fixed)}. Scores follow as targets pass: one week, one month and one year after the first forecast.</p>`;
+    } else {
+      const scored = HZ.reduce((a, h) => a + (L.by_h[h].n || 0), 0);
+      const rows = HZ.map((h) => {
+        const r = L.by_h[h];
+        if (!r.n) return `<tr><td>${HL[h]}</td><td>0 of ${r.open}</td><td colspan="2">first score after the close of ${r.next ? day(r.next) : "n/a"}</td></tr>`;
+        const d = r.board_vs_rw;
+        return `<tr><td>${HL[h]}</td><td>${r.n} of ${r.n + r.open}</td><td>${dsign(d.d)}<br><span class="small">${dsign(d.lo)} to ${dsign(d.hi)}</span></td><td>${share(r.board.cov90)}</td></tr>`;
+      }).join("");
+      const recent = L.recent.slice().reverse().slice(0, 30).map((x) => {
+        const inside = x.y != null ? (x.y >= x.q[0] && x.y <= x.q[4] ? "inside" : "outside") : "";
+        return `<tr><td>${day(x.o)}</td><td>${HL[x.h]}<br><span class="small">to ${day(x.T)}</span></td><td>${money(x.q[2])}<br><span class="small">${money(x.q[0])} to ${money(x.q[4])}</span></td><td>${x.y != null ? `${money(x.y)}<br><span class="small">${inside}, score ${dsign(x.ls.board)}</span>` : `<span class="small">open</span>`}</td></tr>`;
+      }).join("");
+      live = `<p>Logged since ${day(L.started)}: ${L.n_made} forecasts, ${scored} scored so far.</p>
+      <table class="src"><tr><th>Horizon</th><th>Scored</th><th>Board minus random walk, mean and 90% interval</th><th>Inside 90% range</th></tr>${rows}</table>
+      <details class="more"><summary>Latest forecasts in the log</summary>
+        <table class="src"><tr><th>From close of</th><th>Horizon</th><th>Median, 90% range</th><th>Outcome</th></tr>${recent}</table>
+      </details>`;
+    }
+    out.push(`
+  <div class="block" id="fc-live">
+    <div class="chart-head"><h2>Track record</h2><span class="small"><a href="data/forecasts.json">full log</a></span></div>
+    ${live}
+    <p class="note">One forecast per horizon per trading day, from the last settled close. A forecast cannot change once logged; the log is public and only grows. Forecasts made on neighbouring days overlap, so the one-year record will rest on few independent years for a long time.</p>
+  </div>`);
+
+    // backtest
+    const by = BT.by_h;
+    const lsRows = HZ.filter((h) => by[h]).map((h) => `<tr><td>${HL[h]}</td>${FCN.map(([m]) => `<td>${num(by[h][m].ls, 2)}<br><span class="small">${share(by[h][m].cov90)}</span></td>`).join("")}</tr>`).join("");
+    const dRows = HZ.filter((h) => by[h]).map((h) => `<tr><td>${HL[h]}</td>${["board_vs_rw", "board_vs_market"].map((k) => `<td>${dsign(by[h][k].d)}<br><span class="small nw">${dsign(by[h][k].lo)} to ${dsign(by[h][k].hi)}</span></td>`).join("")}</tr>`).join("");
+    const w = by["1w"]?.board_vs_rw, m = by["1m"]?.board_vs_rw, y = by["1y"]?.board_vs_rw;
+    const iv = (d) => `${dsign(d.d)} (90% interval ${dsign(d.lo)} to ${dsign(d.hi)})`;
+    out.push(`
+  <div class="block" id="fc-bt">
+    <div class="chart-head"><h2>Backtest since ${BT.from ? BT.from.slice(0, 4) : "2009"}</h2></div>
+    <p>The same three forecasters, run on every trading day from ${day(BT.from)} to ${day(BT.to)} with only the data known on that day. ${w && m && y ? `The board beat the random walk by ${iv(w)} at one week, by ${iv(m)} at one month and by ${iv(y)} at one year. A difference of 0.05 means the board put about 5% more probability on what happened, on average.` : ""}</p>
+    <table class="src fc"><tr><th>Mean log score, share inside 90% range</th>${FCN.map(([, l]) => `<th>${l}</th>`).join("")}</tr>${lsRows}</table>
+    <table class="src fc"><tr><th>Difference, 90% interval</th><th>Board minus random walk</th><th>Board minus market-implied</th></tr>${dRows}</table>
+    <div class="chart-head" style="margin-top:18px"><h2 style="font-size:16px">Running total against the random walk</h2>
+      <span class="seg" id="fh">${HZ.map((h) => `<button data-h="${h}">${HL[h]}</button>`).join("")}</span></div>
+    <div class="chart" id="c-cum"></div>
+    ${legend([["line", "The board"], ["grey", "Market-implied"]])}
+    <p class="note">Sum of daily log-score differences against the random walk. A rising line means the forecaster did better than the random walk in that stretch; read the slope, not the level. Steps mark shocks such as April 2013 or March 2020, when the random walk, calibrated on a calm year, treated large moves as near impossible. Most of the one-year edge comes from volatility: the board pulls it back toward its long-run level instead of assuming that this year's calm or turbulence lasts all year. The trend tilt adds about a quarter of the edge (backtest without it, December 2026). The board's long-run volatility (16%) was set with this sample in view, which flatters it a little; the live record above is the clean test (${ref("bailey2014")} on backtests).</p>
+  </div>`);
+
+    out.push(`
+  <div class="block" id="fc-how">
+    <h2 style="font-size:19px">How it works</h2>
+    <ul class="plain">
+      <li><b style="font-weight:400">Three forecasters.</b> The board: a Student-t distribution, with fatter tails at short horizons. Its volatility blends gold implied volatility (GVZ) with recent realised volatility and drifts back toward a long-run ${nf(0).format(100 * F.model.sigma_lr)}% with a half-life of about three months. Its centre is the Treasury bill rate plus a small tilt in the direction of the 12-month trend (${nf(1).format(F.model.tilt)} times the long-run volatility, after ${ref("moskowitz2012")}). Market-implied: normal, centred on the futures price, with GVZ as volatility. Random walk: normal, centred on today's price, with the past year's volatility.</li>
+      <li><b style="font-weight:400">Timing.</b> Each forecast starts from the last settled close and is for the first close on or after the date one week, one month or one year later. It is logged before that close exists.</li>
+      <li><b style="font-weight:400">Log score.</b> The natural log of the probability density a forecast put on the outcome (the log return that happened). Higher is better. It rewards sharp forecasts that turn out right and punishes heavily a forecast that called the outcome near impossible. It is proper: no forecaster can raise its expected score by misstating what it believes (${ref("gneiting2007")}). Differences read directly: +0.05 means about 5% more density on what happened.</li>
+      <li><b style="font-weight:400">Calibration.</b> The share of outcomes inside the 90% range should be close to 90%, and inside the 50% range close to 50%.</li>
+      <li><b style="font-weight:400">Intervals.</b> Forecasts from neighbouring days overlap, so intervals for mean differences use Newey-West standard errors with as many lags as trading days in the horizon.</li>
+      <li><b style="font-weight:400">Fixed in advance.</b> All parameters were set on ${day(F.model.fixed)}. Any later change will be dated here and will not rewrite logged forecasts.</li>
+    </ul>
+  </div>`);
+  }
+  v.innerHTML = out.join("");
+
+  if (F) {
+    // fan chart: last year of prices, the board's quantiles for a year ahead, bank targets
+    const S = B.price.series, t = S.t.map(parseT), last = t.at(-1);
+    const i0 = t.findIndex((x) => x >= last - 366 * 864e5);
+    const TD = F.today, fan = TD.fan, o = parseT(TD.o);
+    const ft = [o, ...fan.t.map(parseT)], q = (j) => [TD.S, ...fan.q[j]];
+    const end = ft.at(-1) + 31 * 864e5;
+    const marks = (T ? T.groups : []).filter((g) => g.type === "end" && parseT(g.t) <= end)
+      .map((g) => ({ t: parseT(g.t), y: g.med, lo: g.lo, hi: g.hi, tip: targetTip(g, 1, "usd") }));
+    lineChart($("#c-fan"), {
+      t: t.slice(i0), y: S.usd.slice(i0), height: 260, fmt: (x) => money(x),
+      proj: { t: ft, y: q(2), label: "board median", bands: [{ lo: q(0), hi: q(4), op: 0.10 }, { lo: q(1), hi: q(3), op: 0.14 }] },
+      marks, label: "Gold price over the last year and the board's forecast for the next year, with bank targets",
+    });
+    const cum = () => {
+      $$("#fh button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.h === state.fh));
+      const c = F.backtest.by_h[state.fh]?.cum;
+      if (!c) return;
+      lineChart($("#c-cum"), {
+        t: c.t.map(parseT), y: c.board, y1label: "The board", y2: { y: c.market, label: "Market-implied" },
+        zero: true, height: 200, dateFmt: fmtMonth, fmt: (x) => num(x, 0),
+        label: `Cumulative log score against the random walk, ${HL[state.fh]} forecasts`,
+      });
+    };
+    $("#fh").addEventListener("click", (e) => { const h = e.target.dataset.h; if (h) { state.fh = h; cum(); } });
+    cum();
+  }
+}
+
 /* ------------------------------------------------------------------ research */
 function renderResearch() {
   const v = $("#v-research");
@@ -360,7 +594,7 @@ function lessons() {
   return `
     <p class="lead">Gold pays nothing and is almost never used up. Its price therefore depends on what holders give up by keeping it, on how much they fear bad times, and on buyers who care about neither. Eight findings recur across the papers below.</p>
     <ol class="lessons">${L.map(([h, t]) => `<li><h3>${h}</h3><p>${t}</p></li>`).join("")}</ol>
-    <p class="note">The board follows from these findings: it tracks the drivers research has found to matter, marks each with a fixed rule rather than a fitted model, and reports its own estimates with intervals. It is context, not a forecast, and not investment advice.</p>`;
+    <p class="note">The board follows from these findings: it tracks the drivers research has found to matter, marks each with a fixed rule rather than a fitted model, and reports its own estimates with intervals. Its own price forecasts are stated as ranges with probabilities and scored in the open on the <a href="#forecasts">Forecasts</a> tab. None of it is investment advice.</p>`;
 }
 
 /* ------------------------------------------------------------------ about */
@@ -381,6 +615,14 @@ const SOURCES = {
   gpr_daily: ["Geopolitical risk index, daily", "Caldara & Iacoviello", "weekly release"],
   cftc_gold: ["Commitments of Traders, gold", "CFTC", "weekly"],
   worldbank_monthly: ["Gold, silver, platinum since 1960", "World Bank Pink Sheet", "monthly"],
+  gvz: ["Gold implied volatility (GVZ)", "Cboe, via Yahoo Finance", "daily"],
+  ust_3m: ["3-month Treasury bill yield", "US Treasury, daily par yield curve", "daily"],
+  proj_gold: ["COMEX gold futures for later delivery, to two years ahead", "CME, via Yahoo Finance", "every update"],
+  proj_rates: ["Forward yields; Treasury option-implied volatility (MOVE)", "US Treasury par and real yield curves; ICE, via Yahoo Finance", "every update"],
+  fomc_sep: ["FOMC projections of the fed funds rate", "Federal Reserve, Summary of Economic Projections", "four times a year"],
+  proj_vix: ["VIX term structure (3-month, 6-month, 1-year) and VVIX", "Cboe, via Yahoo Finance", "every update"],
+  news: ["Headlines on gold price forecasts", "Google News", "every update"],
+  forecast: ["The board's forecasts and scores", "this board, data/forecasts.json", "daily"],
 };
 
 function renderAbout() {
@@ -393,7 +635,7 @@ function renderAbout() {
   v.innerHTML = `
   <div class="block">
     <div class="kicker">About</div>
-    <p>The Gold Board tracks the gold market and weighs gold as an investment with the forces that research has found to matter. It refreshes itself several times a day from free public sources. It describes; it does not predict prices or give investment advice.</p>
+    <p>The Gold Board tracks the gold market and weighs gold as an investment with the forces that research has found to matter. It refreshes itself several times a day from free public sources. It describes the market, and it makes its own price forecasts in the open so that they can be scored. Nothing on it is investment advice.</p>
   </div>
   <div class="block">
     <h2 style="font-size:19px">How to read it</h2>
@@ -401,6 +643,7 @@ function renderAbout() {
       <li><b style="font-weight:400">Drivers</b> carry a fixed rule each. Near-term drivers concern weeks to months; central banks and valuation concern years. Near and long term often disagree.</li>
       <li><b style="font-weight:400">Estimates</b> come with intervals. A wide interval means the data cannot tell, not that the effect is zero.</li>
       <li><b style="font-weight:400">Valuation</b> rests on few independent decades. It speaks to ten-year outcomes and says little about the next month.</li>
+      <li><b style="font-weight:400">Dotted lines</b> are projections that markets or forecasters publish, each with its source and, where one exists, a 90% band. The board's own forecasts are on the Forecasts tab, scored as their dates pass.</li>
     </ul>
   </div>
   <div class="block">
@@ -412,6 +655,7 @@ function renderAbout() {
     <h2 style="font-size:19px">Data</h2>
     <table class="src"><tr><th>Series</th><th>Source</th><th>Frequency</th></tr>${rows}
       <tr><td>Central bank purchases, ETF flows</td><td>World Gold Council, Gold Demand Trends</td><td>quarterly, entered by hand</td></tr>
+      <tr><td>Bank gold price targets</td><td>bank research as reported by ${esc([...new Set((B.targets?.list || []).map((x) => x.via))].join(", "))}</td><td>entered by hand, checked ${B.targets ? esc(day(B.targets.checked)) : "n/a"}</td></tr>
       <tr><td>Live spot price</td><td>gold-api.com</td><td>every minute in the browser</td></tr></table>
     <p class="note">Daily prices are COMEX front-month futures, which sit slightly above spot. Yields, the dollar and the Fed funds rate come straight from the Treasury and the Federal Reserve, with a lag of one to five days; the 10-year breakeven is the nominal minus the real 10-year yield. All computed values are in <a href="data/board.json">data/board.json</a>.</p>
   </div>
@@ -423,6 +667,10 @@ function renderAbout() {
       <li>Sensitivities: weekly log returns on weekly changes, 104-week windows, Newey-West standard errors with four lags, 90% intervals with t = 1.66.</li>
       <li>Safe-haven test: weeks in which the S&amp;P 500 fell by its worst 5%; mean gold return with a bootstrap interval (10,000 draws).</li>
       <li>Trend: 12-month gold return minus the average Fed funds rate over the same year.</li>
+      <li>Gold projection: the futures curve; band lognormal with GVZ as volatility, widening with the square root of time.</li>
+      <li>Rate projections: forward yields from the Treasury par curves, treating par yields as zero-coupon yields; band normal with the MOVE index (basis points a year), widening with the square root of time. The real-yield band borrows nominal volatility, since no option market prices real yields.</li>
+      <li>VIX projection: forward values from the Cboe 3-month, 6-month and 1-year indices; band from VVIX, for the first 30 days only.</li>
+      <li>Board forecasts and scoring: see <a href="#forecasts/fc-how">How it works</a> on the Forecasts tab.</li>
     </ul>
   </div>
   <div class="block">
