@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-08",
+  "checked": "2026-12-14",
   "rule": "Latest published figure per bank and horizon, checked against the article cited. Kept for six months after publication. 'end' = price at the end of the period; 'avg' = average over the period.",
   "targets": [
     {"bank": "Goldman Sachs", "horizon": "end-2026", "date": "2026-12-31", "type": "end", "usd": 4150, "prev": 4650, "published": "2026-11-16", "via": "investingLive", "url": "https://investinglive.com/commodities/goldman-s-second-gold-forecast-downgrade-in-a-month-turns-its-bear-case-into-the-base-case/"},
@@ -19,6 +19,10 @@
     {"bank": "Societe Generale", "horizon": "end-2027", "date": "2027-12-31", "type": "end", "usd": 5000, "prev": 5000, "published": "2026-11-24", "via": "investingLive", "url": "https://investinglive.com/commodities/gold-s-road-back-to-5-000-four-big-banks-bet-on-recovery-but-the-fed-sets-the-pace/"},
     {"bank": "HSBC", "horizon": "2027 average", "date": "2027-07-01", "type": "avg", "usd": 4925, "prev": 5000, "published": "2026-07-09", "via": "Kitco / Reuters", "url": "https://www.kitco.com/news/off-the-wire/2026-07-09/hsbc-lowers-2026-27-gold-price-forecasts-hawkish-fed-tilt"},
     {"bank": "Reuters poll (30 analysts)", "horizon": "2027 average", "date": "2027-07-01", "type": "avg", "usd": 4650, "prev": 4610, "published": "2026-10-27", "via": "investingLive", "url": "https://investinglive.com/commodities/gold-heads-for-its-biggest-yearly-drop-in-11-years-as-the-iran-war-lifts-yields-and-the-dollar/"},
-    {"bank": "Commerzbank", "horizon": "end-2027", "date": "2027-12-31", "type": "end", "usd": 4100, "prev": null, "published": "2026-11-24", "via": "FXStreet (secondary)", "url": "https://www.fxstreet.com/news/gold-headwinds-set-to-ease-into-2027-commerzbank-202611241324"}
+    {"bank": "Commerzbank", "horizon": "end-2027", "date": "2027-12-31", "type": "end", "usd": 4100, "prev": null, "published": "2026-11-24", "via": "FXStreet (secondary)", "url": "https://www.fxstreet.com/news/gold-headwinds-set-to-ease-into-2027-commerzbank-202611241324"},
+    {"bank": "TD Securities", "horizon": "2027 average", "date": "2027-07-01", "type": "avg", "usd": 4456, "prev": null, "published": "2026-12-08", "via": "The Northern Miner", "url": "https://www.northernminer.com/commodities-markets/gold-could-rebound-20-in-2027-world-gold-council/1003903373/"},
+    {"bank": "TD Securities", "horizon": "2028 average", "date": "2028-07-01", "type": "avg", "usd": 5175, "prev": null, "published": "2026-12-08", "via": "The Northern Miner", "url": "https://www.northernminer.com/commodities-markets/gold-could-rebound-20-in-2027-world-gold-council/1003903373/"},
+    {"bank": "ING", "horizon": "2027 average", "date": "2027-07-01", "type": "avg", "usd": 4200, "prev": null, "published": "2026-12-09", "via": "ING THINK", "url": "https://think.ing.com/articles/hold-commodities-outlook-gold-recovery-to-build-through-2027/"},
+    {"bank": "BMI", "horizon": "2027 average", "date": "2027-07-01", "type": "avg", "usd": 4200, "prev": null, "published": "2026-12-10", "via": "The Northern Miner", "url": "https://www.northernminer.com/commodities-markets/gold-could-rebound-20-in-2027-world-gold-council/1003903373/"}
   ]
 }
